@@ -1,0 +1,11 @@
+name: Usage question
+description: Ask how to set up or animate a rig / Вопрос по аддону
+title: "[Question] "
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: What are you trying to do? / Что вы хотите сделать?
+      description: Include your Blender and Shot_Rig versions. Do not share confidential scenes.
+    validations:
+      required: true

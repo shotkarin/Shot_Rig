@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest an improvement to the Shot_Rig workflow
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Workflow problem
+      description: What rigging or animation task is difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed result
+      description: Describe the desired behavior.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Related area
+      options:
+        - Bone Blocks
+        - Rig generation
+        - FK / IK / Spline IK
+        - Snapping
+        - Baking / Retargeting
+        - Tweak / B-Bones / Deform
+        - User interface
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: Examples or references
+      description: Add screenshots or links if they clarify the workflow.
+

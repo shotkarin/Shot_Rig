@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block site_name %}
+  <a class="navbar-brand" href="{{ nav.homepage.url|url }}">
+    <img class="mark-rig" src="{{ 'img/shot-karin-circle.png'|url }}" width="36" height="36" alt="">
+    Shot_Rig
+  </a>
+  {% if page %}
+    {% for lang, file in page.file.alternates.items() %}
+      {% if lang != i18n_page_locale %}
+        <a class="switch-lang" lang="{{ lang }}" hreflang="{{ lang }}" href="{{ file.url|url }}">{{ 'Русский' if lang == 'ru' else 'English' }}</a>
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+{% endblock %}
+
+{% block site_nav %}
+  <ul class="nav navbar-nav">
+    {% for item in nav %}
+      {% set retarget = item.is_page and item.file.name == 'retarget' %}
+      {% if item.children or retarget %}
+        <li class="nav-item dropdown">
+          <button type="button" class="nav-link dropdown-toggle{% if retarget %} retarget-title{% endif %}{% if item.active %} active{% endif %}"
+                  data-bs-toggle="dropdown" aria-expanded="false">{{ item.title }}</button>
+          <ul class="dropdown-menu">
+            {% if retarget %}
+              <li><a class="dropdown-item" href="{{ item.url|url }}">{{ 'Обзор' if i18n_page_locale == 'ru' else 'Overview' }}</a></li>
+              <li><hr class="dropdown-divider"></li>
+              {% for heading in item.toc %}
+                {% for section in heading.children if section.level == 2 %}
+                  <li><a class="dropdown-item" href="{{ item.url|url }}{{ section.url }}">{{ section.title }}</a></li>
+                {% endfor %}
+              {% endfor %}
+            {% else %}
+              {% for nav_item in item.children %}
+                {% include "nav-sub.html" %}
+              {% endfor %}
+            {% endif %}
+          </ul>
+        </li>
+      {% else %}
+        <li class="nav-item">
+          <a href="{{ item.url|url }}" class="nav-link{% if item.active %} active{% endif %}"{% if item.active %} aria-current="page"{% endif %}>{{ item.title }}</a>
+        </li>
+      {% endif %}
+    {% endfor %}
+  </ul>
+{% endblock %}

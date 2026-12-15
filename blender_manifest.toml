@@ -1,0 +1,76 @@
+schema_version = "1.0.0"
+
+id = "shot_rig"
+version = "0.67.3"
+name = "Shot_Rig"
+tagline = "Build flexible bone-block rigs with clean Root and DEF export"
+maintainer = "shot_karin"
+type = "add-on"
+
+tags = ["Animation", "Rigging"]
+blender_version_min = "5.2.0"
+
+license = [
+  "SPDX:GPL-3.0-or-later",
+  "SPDX:CC0-1.0",
+]
+copyright = [
+  "2026 shot_karin",
+]
+
+[permissions]
+files = "Import and export FBX files selected by the user"
+clipboard = "Copy status and retargeting reports on request"
+
+[build]
+paths = [
+  "__init__.py",
+  "shotrig/__init__.py",
+  "shotrig/animation.py",
+  "shotrig/bb_guidance.py",
+  "shotrig/block_editing.py",
+  "shotrig/blocks.py",
+  "shotrig/collections.py",
+  "shotrig/collisions.py",
+  "shotrig/common.py",
+  "shotrig/constraints.py",
+  "shotrig/control_naming.py",
+  "shotrig/curve_contacts.py",
+  "shotrig/tweak_dynamics.py",
+  "shotrig/drivers.py",
+  "shotrig/dynamics.py",
+  "shotrig/export_corrections.py",
+  "shotrig/export_fbx.py",
+  "shotrig/export_mapping.py",
+  "shotrig/export_rig.py",
+  "shotrig/export_skin.py",
+  "shotrig/export_slots.py",
+  "shotrig/generated_ui.py",
+  "shotrig/generation.py",
+  "shotrig/handlers.py",
+  "shotrig/localization.py",
+  "shotrig/locales/ru_RU.json",
+  "shotrig/mechanics.py",
+  "shotrig/operators.py",
+  "shotrig/orientation.py",
+  "shotrig/pairing.py",
+  "shotrig/panels.py",
+  "shotrig/posing.py",
+  "shotrig/registry.py",
+  "shotrig/retarget.py",
+  "shotrig/retarget_ui.py",
+  "shotrig/rig_model.py",
+  "shotrig/rules.py",
+  "shotrig/shapes.py",
+  "shotrig/shortcuts.py",
+  "shotrig/simple_control_joints.py",
+  "shotrig/storage.py",
+  "shotrig/system_bake.py",
+  "shotrig/visibility.py",
+  "shotrig/weights.py",
+  "widgets.blend",
+  "widgets.blend.license",
+  "docs/README.md",
+  "LICENSE",
+  "LICENSES/CC0-1.0.txt",
+]

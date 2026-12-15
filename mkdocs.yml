@@ -1,0 +1,51 @@
+site_name: Shot_Rig
+site_author: shot_karin
+docs_dir: docs/manual
+use_directory_urls: false
+theme:
+  name: mkdocs
+  custom_dir: docs/theme
+  color_mode: dark
+  nav_style: dark
+  highlightjs: false
+  user_color_mode_toggle: false
+  navigation_depth: 2
+plugins:
+  - search:
+      lang: [en, ru]
+  - i18n:
+      docs_structure: folder
+      fallback_to_default: false
+      languages:
+        - locale: en
+          name: English
+          default: true
+          build: true
+        - locale: ru
+          name: Русский
+          build: true
+          nav_translations:
+            Start: Начало
+            Rigging: Риггинг
+            Animation: Анимация
+            Delivery: Экспорт
+            Help: Помощь
+nav:
+  - Start: index.md
+  - Rigging:
+      - blocks.md
+      - deform.md
+      - relations.md
+  - Animation:
+      - controls.md
+      - dynamics.md
+  - Shot_Retarget: retarget.md
+  - Delivery:
+      - export.md
+      - clips.md
+  - Help: help.md
+extra_css: [guide.css]
+markdown_extensions:
+  - admonition
+  - tables
+  - attr_list

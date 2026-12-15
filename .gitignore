@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+.obsidian/
+dist/legacy_sources/
+dist/validation/
+tests/validation_results/
+Videos/
+*.blend1
+/.agents/
+/.codex/
+/private-archive/
+/dist/
+/site/
+/.venv*/
+/.ruff_cache/
+*копия с компьютера*
+/docs/00_SHOT_RIG_HOME.md
+/docs/PROJECT_STRATEGY.md
+/docs/PUBLIC_SUPPORT_SETUP.md
+/docs/RELEASE_RIGHTS_CHECKLIST.md
+/docs/OBSIDIAN_SETUP.md
+
