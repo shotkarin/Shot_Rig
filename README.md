@@ -4,7 +4,17 @@ Build animator controls on an existing Blender armature. Use FK, IK, splines and
 
 **0.67.3** · Blender 5.2.0 minimum · Tested with 5.3.1
 
-[English manual](docs/manual/en/index.md) · [Руководство на русском](docs/manual/ru/index.md) · [Support](docs/SUPPORT.md) · [Contributing](docs/CONTRIBUTING.md)
+**[Download Shot_Rig 0.67.3](https://github.com/shotkarin/Shot_Rig/releases/download/v0.67.3/shot_rig-0.67.3.zip)** · [English manual](https://shotkarin.github.io/Shot_Rig/) · [Руководство на русском](https://shotkarin.github.io/Shot_Rig/ru/)
+
+## What can I do with Shot_Rig?
+
+| Task | Where to start |
+| --- | --- |
+| Build a control rig from an armature | [Shot_Rig → Bone Blocks](https://shotkarin.github.io/Shot_Rig/blocks.html) |
+| Match a pose when switching between FK and IK | [Controls and snapping](https://shotkarin.github.io/Shot_Rig/controls.html) |
+| Add secondary motion and collisions | [FK and Tweak Dynamics](https://shotkarin.github.io/Shot_Rig/dynamics.html) |
+| Transfer motion or bake an existing animation to another control system | [Shot_Retarget](https://shotkarin.github.io/Shot_Rig/retarget.html) |
+| Export multiple clips on one skeleton | [FBX workflow](https://shotkarin.github.io/Shot_Rig/clips.html) |
 
 ## Start here
 
@@ -13,7 +23,11 @@ Build animator controls on an existing Blender armature. Use FK, IK, splines and
 3. On META, add Bone Blocks at the start of each chain and choose the control systems. Save a copy before **Generate RIG**, which resets the manual pose.
 4. Animate RIG. Use Shot_Retarget for transfers and baking. Choose **File → Export → Shot_Rig (.fbx)** for a baked skeleton, optionally with mesh corrections.
 
-For usage questions open a discussion or use the question form. For a reproducible bug, open an issue with the versions and the Info report. Do not upload confidential files.
+## Community
+
+[Ask a question](https://github.com/shotkarin/Shot_Rig/discussions) · [Report a bug or request a feature](https://github.com/shotkarin/Shot_Rig/issues/new/choose) · [Support](docs/SUPPORT.md) · [Contributing](docs/CONTRIBUTING.md)
+
+Include your Blender and Shot_Rig versions and the Info report when reporting a bug. Do not upload confidential files.
 
 ## From source
 
