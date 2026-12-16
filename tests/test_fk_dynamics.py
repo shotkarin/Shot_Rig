@@ -101,7 +101,8 @@ def main():
         addon.select_active(ctx, rig)
     rig.shot_rig_retarget_frame_start = 1
     rig.shot_rig_retarget_frame_end = 80
-    assert bpy.ops.shot_rig.bake_dynamics() == {"FINISHED"}, rig.shot_rig_retarget_status_message
+    assert bpy.ops.shot_rig.bake_current_pose_to_system(target_system="FK") == {"FINISHED"}, rig.shot_rig_retarget_status_message
+    print("FK combined", dyn.is_baked(rig), compare(frames))
     assert rig.animation_data.action != source and not bpy.ops.shot_rig.bake_dynamics.poll()
     baked = compare([73, 1, 7, 19, 2, *frames])
     print("Baked", baked)

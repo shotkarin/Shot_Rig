@@ -380,9 +380,8 @@ def draw_retarget_bake(layout, rig_obj):
         options.prop(rig_obj, "shot_rig_export_target", text="Export Rig", text_ctxt=_m_localization.CONTEXT)
         options.prop(rig_obj, "shot_rig_export_shape_corrections",
                     text=_m_common.EXPORT_MESH_CORRECTION_LABEL, text_ctxt=_m_localization.CONTEXT)
-    if _m_dynamics.CONFIG in rig_obj:
-        label = "Bake Dynamics" if _m_dynamics.tweak_dynamics.CONFIG in rig_obj else "Bake FK Dynamics"
-        box.operator("shot_rig.bake_dynamics", text=label,
+    if _m_dynamics.tweak_dynamics.CONFIG in rig_obj:
+        box.operator("shot_rig.bake_dynamics", text="Bake Dynamics",
                      text_ctxt=_m_localization.CONTEXT, icon="ACTION")
     if not buttons:
         return

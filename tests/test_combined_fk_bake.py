@@ -1,0 +1,68 @@
+"""Blender: one IK limb alongside a dynamic FK and Tweak chain."""
+from pathlib import Path
+import sys
+import bpy
+
+sys.path.insert(0, str(Path(__file__).parent))
+from test_three_system_visibility import make_chain, load_addon
+
+addon = load_addon()
+ctx = bpy.context
+scene = ctx.scene
+meta = make_chain()
+props = scene.shot_rig_props
+addon.switch_stored_rig_context(props, meta_obj=meta)
+for side in ("L", "R"):
+    rule = props.bone_rules.add()
+    rule.bone_name = "Upper." + side
+    rule.bone_uid = addon.ensure_unique_bone_uid(meta, meta.data.bones[rule.bone_name])
+    rule.enabled = rule.fk = rule.deform = rule.tweak = rule.include_children = True
+    rule.ik = side == "L"
+    rule.damped_track = True
+    rule.tweak_dynamics = side == "R"
+assert bpy.ops.shot_rig.generate() == {"FINISHED"}, props.status_message
+rig = props.rig_object
+dyn = sys.modules[addon.__name__ + ".dynamics"]
+assert dyn.CONFIG in rig and dyn.tweak_dynamics.CONFIG in rig
+key = addon.ik_fk_property_key(props.bone_rules[0])
+rig[key] = 1.
+for frame, value in ((1, 0.), (4, 0.), (5, .5), (6, 1.), (15, 1.)):
+    rig[key] = value
+    rig.keyframe_insert(addon.id_property_data_path(key), frame=frame)
+for name in ("Root", "IK-End_Target.L"):
+    bone = rig.pose.bones[name]
+    for frame, x in ((1, 0.), (6, .3), (15, 0.)):
+        bone.location.x = x
+        bone.keyframe_insert("location", frame=frame)
+source = rig.animation_data.action
+rig.shot_rig_retarget_frame_start = 1
+rig.shot_rig_retarget_frame_end = 15
+
+def pose(frame):
+    scene.frame_set(frame)
+    return [b.tail.copy() for b in rig.evaluated_get(ctx.evaluated_depsgraph_get()).pose.bones
+            if b.name.startswith("DEF-")]
+
+live = {f: pose(f) for f in range(1, 16)}
+rig.shot_rig_retarget_only_selected = True
+for bone in rig.pose.bones:
+    bone.select = bone.name == "IK-End_Target.L"
+assert bpy.ops.shot_rig.bake_current_pose_to_system(target_system="FK") == {"FINISHED"}
+assert not dyn.is_baked(rig)
+rig.animation_data.action = source
+rig.shot_rig_retarget_only_selected = False
+count = len(bpy.data.actions)
+rig.shot_rig_retarget_bake_location = False
+rig.shot_rig_retarget_bake_rotation = False
+rig.shot_rig_retarget_bake_scale = False
+assert bpy.ops.shot_rig.bake_current_pose_to_system(target_system="FK") == {"CANCELLED"}
+assert rig.animation_data.action == source and len(bpy.data.actions) == count
+rig.shot_rig_retarget_bake_location = True
+rig.shot_rig_retarget_bake_rotation = True
+rig.shot_rig_retarget_bake_scale = True
+assert bpy.ops.shot_rig.bake_current_pose_to_system(target_system="FK") == {"FINISHED"}, props.status_message
+assert dyn.is_baked(rig) and source != rig.animation_data.action
+assert len(bpy.data.actions) == count + 1
+error = max((a-b).length for f in reversed(live) for a,b in zip(live[f], pose(f)))
+print("Mixed peak", error)
+assert error < 1e-4 and rig[key] == 0.

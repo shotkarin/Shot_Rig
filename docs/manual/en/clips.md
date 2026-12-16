@@ -10,14 +10,14 @@ The range includes the active Action slot and enabled NLA strips, accounting for
 
 ## Prepare the clips
 
-1. **First animation.** On the working RIG, select an Action and check the frame range. Enable **Automatic Mesh Correction** if needed. Click **Prepare Export Rig** to create an EXPORT skeleton with the first clip and copies of supported meshes.
-2. **Additional animations.** On the same RIG, select the next Action, check its range and click **Add Export Action**. Repeat for each clip. If the scene has multiple export skeletons, select the destination in **Export Rig**. New clips use its correction settings.
+1. **First animation.** On the working **RIG**, select an Action and check the frame range. Enable **Automatic Mesh Correction** if needed. Click **Prepare Export Rig** to create an **EXPORT** skeleton with the first clip and copies of supported meshes.
+2. **Additional animations.** On the same **RIG**, select the next Action, check its range and click **Add Export Action**. Repeat for each clip. If the scene has multiple export skeletons, select the destination in **Export Rig**. New clips use its correction settings.
 
 !!! warning "Overwrite without confirmation"
     If a clip with the same name already exists, **Add Export Action** replaces its animation keys and corrective shapes. Give the new clip a different name to keep both versions.
 
 ## Export to FBX
 
-Select the prepared EXPORT skeleton and choose **File → Export → Shot_Rig (.fbx)**. Enable **All Export Actions** and **Include Meshes**. To export only the active clip, turn off **All Export Actions**. The bake panel’s **Only Selected** option does not limit export.
+Select the prepared **EXPORT** skeleton and choose **File → Export → Shot_Rig (.fbx)**. Enable **All Export Actions** and **Include Meshes**. To export only the active clip, turn off **All Export Actions**. The bake panel’s **Only Selected** option does not limit export.
 
 Corrective Shape Key names identify the mesh and clip. If a new clip requires additional shapes, export the model again with **Include Meshes** enabled. An animation-only file cannot transfer those shapes.

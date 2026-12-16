@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "shot_rig"
-version = "0.67.3"
+version = "0.67.4"
 name = "Shot_Rig"
 tagline = "Build flexible bone-block rigs with clean Root and DEF export"
 maintainer = "shot_karin"

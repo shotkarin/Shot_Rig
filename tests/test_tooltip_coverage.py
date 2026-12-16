@@ -60,7 +60,7 @@ def main():
     for prop in bpy.types.Object.bl_rna.properties:
         if prop.identifier.startswith("shot_rig_") and prop.identifier in drawn:
             check(prop.description, prop.translation_context, ("Object", prop.identifier))
-    for identifier, label in (("target", "Простой Контроллер"), ("tweak", "Локальная Правка"),
+    for identifier, label in (("target", "Простой Контроллер"), ("tweak", "Tweak"),
                               ("smooth_bb_angle", "Автоматический Угол BB")):
         prop = blocks.ShotRigBoneRule.bl_rna.properties[identifier]
         assert localization.interface(prop.name) == label

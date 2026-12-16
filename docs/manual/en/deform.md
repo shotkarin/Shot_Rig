@@ -2,28 +2,28 @@
 
 ## What changes the mesh?
 
-| META option | Result |
+| **META** option | Result |
 | --- | --- |
-| Deform | Creates DEF bones for skinning. ORG carries the system result; MCH supplies internal mechanisms. |
-| BB-Segments | Changes the bend resolution inside a B-Bone. Multiple segments create BB handles. |
-| Automatic BB Angle | Guides handles using the active system. Coincident ends can form a smooth bend. It does not connect separated joints. |
-| Subdivide Bones | Adds actual segments: 3 cuts produce 4 DEF bones. FK and IK keep their original control count. |
-| Weights below Subdivide | Distributes the source weights across DEF segments. Locked groups are protected. |
-| Tweak | Adds local adjustment points. Move one to reshape a joint; rotate BB handles for tangent control. Tweak can also serve as a non-deforming connector. |
+| **Deform** | Creates **DEF** bones for skinning. **ORG** carries the system result; **MCH** supplies internal mechanisms. |
+| **BB-Segments** | Changes the bend resolution inside a B-Bone. Multiple segments create **BB** handles. |
+| **Automatic BB Angle** | Guides handles using the active system. Coincident ends can form a smooth bend. It does not connect separated joints. |
+| **Subdivide Bones** | Adds actual segments: 3 cuts produce 4 **DEF** bones. **FK** and **IK** keep their original control count. |
+| **Weights** below Subdivide | Distributes the source weights across **DEF** segments. Locked groups are protected. |
+| **Tweak** | Adds local adjustment points. Move one to reshape a joint; rotate **BB** handles for tangent control. **Tweak** can also serve as a non-deforming connector. |
 
 ## Generate or Regenerate?
 
-**Generate RIG** rebuilds structure, resets pose and shows Control. It picks the first available system in FK → IK → SPL order, Parent-1 and no IK Stretch or IK Rotation. Use it after changing hierarchy, subdivision or control systems.
+**Generate RIG** rebuilds structure, resets pose and shows Control. It picks the first available system in **FK** → **IK** → **SPL** order, Parent-1 and no **IK Stretch** or **IK Rotation**. Use it after changing hierarchy, subdivision or control systems.
 
-**Regenerate RIG** updates compatible settings in place, keeping the pose and current modes where possible. It can update existing groups from META without rebuilding the skeleton. Follow Info if it requires Generate.
+**Regenerate RIG** updates compatible settings in place, keeping the pose and current modes where possible. It can update existing groups from **META** without rebuilding the skeleton. Follow **Info** if it requires **Generate**.
 
 ## Keep RIG Overrides
 
-Enable the master checkbox on META, then keep only the categories you need. These apply to both operations.
+Enable the master checkbox on **META**, then keep only the categories you need. These apply to both operations.
 
 - **Constraints** retains compatible additions and edits, including edits to transferred constraints.
 - **Bone Shapes** retains widgets, display, colors and manual Bone Collection assignments.
-- **Relations** retains a compatible manual CTRL or MCH parent of an IK target, not arbitrary skeleton edits.
-- **Weights** preserves existing RIG paint for matching DEF groups. Before changing the subdivision layout, back up the paint and turn protection off.
+- **Relations** retains a compatible manual **CTRL** or **MCH** parent of an **IK** target, not arbitrary skeleton edits.
+- **Weights** preserves existing **RIG** paint for matching **DEF** groups. Before changing the subdivision layout, back up the paint and turn protection off.
 
-When switching between META and RIG, the temporary aggregate group lets you paint the total. Unchanged vertices retain their segment weights. Edited totals reuse the existing proportions where possible.
+When switching between **META** and **RIG**, the temporary aggregate group lets you paint the total. Unchanged vertices retain their segment weights. Edited totals reuse the existing proportions where possible.

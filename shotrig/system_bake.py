@@ -9,7 +9,7 @@ from math import tau
 import bpy
 from mathutils import Euler, Quaternion, Vector
 
-from . import animation, common, posing, visibility
+from . import animation, common, dynamics, posing, visibility
 
 
 @dataclass(frozen=True)
@@ -97,6 +97,12 @@ def sample_frames(context, rig, meta, plans, target, frames, guards, channels, e
     system_keys = {visibility.ik_fk_property_key(plan.rule) for plan in plans}
     property_keys = tuple(sorted(system_keys | set(extra_keys)))
     controls = {bone.name: bone for plan in plans for bone in plan.controls}
+    helpers = {}
+    if target == "FK" and dynamics.is_baked(rig):
+        helpers = {bone.get("shot_rig_dynamic_input"): rig.pose.bones[bone.name]
+                   for bone in rig.data.bones if bone.get("shot_rig_dynamic_input") in controls}
+        controls.update((bone.name, bone) for bone in helpers.values())
+    helper_names = {bone.name for bone in helpers.values()}
     output = {}
     reference = {}
     required_scale = set()
@@ -108,7 +114,9 @@ def sample_frames(context, rig, meta, plans, target, frames, guards, channels, e
         values = {posing.id_property_data_path(key): (key, (value,)) for key, value in properties.items()}
         for name, bone in controls.items():
             for path, channel in (("location", "LOCATION"), (rotation_channel(bone), "ROTATION"), ("scale", "SCALE")):
-                if channel in channels or (target == "FK" and channel == "SCALE"):
+                if name in helper_names and channel == "SCALE":
+                    continue
+                if name in helper_names or channel in channels or (target == "FK" and channel == "SCALE"):
                     values[bone.path_from_id(path)] = (name, pose_samples[name][path])
         return values
 
@@ -127,6 +135,14 @@ def sample_frames(context, rig, meta, plans, target, frames, guards, channels, e
         try:
             for plan in plans:
                 desired = {name: matrices[name] for name in plan.org_names if name in matrices}
+                # The matched pose already contains the visible simulation.
+                # Do not add a previously hidden FK offset after switching.
+                if helpers and posing.current_chain_system(rig, plan.rule) != "FK":
+                    for bone in plan.controls:
+                        if helper := helpers.get(bone.name):
+                            helper.location = (0., 0., 0.)
+                            helper.rotation_quaternion = (1., 0., 0., 0.)
+                    context.view_layer.update()
                 changed = match_chain(context, rig, meta, plan, target, desired)
                 if not changed:
                     raise ValueError(f"{plan.rule.bone_name}: could not match {target} on frame {frame}.")

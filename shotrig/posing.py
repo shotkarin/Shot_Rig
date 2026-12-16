@@ -3198,7 +3198,53 @@ class SHOTRIG_OT_bake_current_pose_to_system(bpy.types.Operator):
         return (_m_common.id_data_is_editable(object_or_pose_bake_rig(context))
                 and not _m_mechanics.generation_running())
 
+    @classmethod
+    def description(cls, context, properties):
+        if properties.target_system == "FK":
+            return _m_localization.tooltip("Bake to FK. A full FK bake includes live FK Dynamics and any linked Tweak Dynamics. Only Selected leaves simulation live.")
+        return _m_localization.tooltip(cls.bl_description)
+
     def execute(self, context):
+        rig = object_or_pose_bake_rig(context)
+        # Simulation is disabled per Action, not per chain. Never freeze
+        # unrelated controls for a partial bake or a Tweak-only rig.
+        if (self.target_system != "FK" or self.rule_index >= 0 or not rig
+                or rig.shot_rig_retarget_only_selected
+                or rig.get(_m_dynamics.CONFIG, "[]") == "[]"
+                or _m_dynamics.is_baked(rig)):
+            return self._bake_controls(context)
+        if not bpy.ops.shot_rig.bake_dynamics.poll():
+            _m_retarget.set_retarget_status(rig, "Cannot bake dynamics in the current mode.", True)
+            return {"CANCELLED"}
+        anim = rig.animation_data_create()
+        source, slot = anim.action, anim.action_slot
+        fake = source and source.use_fake_user
+        # Sample live motion before changing system switches. Conversion
+        # copies the frozen Action; FK-only visual baking edits it in place.
+        try:
+            frozen = _m_dynamics.bake(context, rig, *retarget_frame_range(context, rig))
+        except (ValueError, RuntimeError, TypeError) as error:
+            _m_retarget.set_retarget_status(rig, f"Dynamics bake failed: {error}", True)
+            return {"CANCELLED"}
+        success = False
+        try:
+            result = self._bake_controls(context)
+            success = "FINISHED" in result
+            return result
+        finally:
+            if not success:
+                anim.action = source
+                if slot:
+                    anim.action_slot = slot
+                if source and _m_common.id_data_is_editable(source):
+                    source.use_fake_user = fake
+                context.scene.frame_set(context.scene.frame_current, subframe=context.scene.frame_subframe)
+            if anim.action != frozen:
+                frozen.use_fake_user = False
+                if not frozen.users:
+                    bpy.data.actions.remove(frozen)
+
+    def _bake_controls(self, context):
         from . import system_bake
 
         props = _m_common.get_props(context)

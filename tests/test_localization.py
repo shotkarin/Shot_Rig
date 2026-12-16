@@ -26,10 +26,10 @@ def main():
         view.use_translate_interface = view.use_translate_tooltips = view.use_translate_reports = True
         view.use_translate_new_dataname = False
         assert localization.interface(title) == "Создать RIG"
-        assert localization.interface("FK") == "ПК"
-        assert localization.interface("IK") == "ИК"
-        assert localization.interface("IK Stretch") == "Растяжение ИК"
-        assert localization.interface("IK Rotation") == "Вращение ИК"
+        assert localization.interface("FK") == "FK"
+        assert localization.interface("IK") == "IK"
+        assert localization.interface("IK Stretch") == "Растяжение IK"
+        assert localization.interface("IK Rotation") == "Вращение IK"
         assert localization.interface("Add Export Action") == "Добавить Анимацию Экспорта"
         assert localization.interface("All Export Actions") == "Все Анимации Экспорта"
         assert "без подтверждения" in localization.tooltip(bpy.ops.shot_rig.add_export_action.get_rna_type().description)
@@ -65,9 +65,9 @@ def main():
             "Result: Parent snapped to Head.":
                 "Результат: Выбран родитель «Head» с сохранением позы.",
             "Result: Bake current pose to FK completed: 2 block(s), 5 frame(s), 10 system property key(s).":
-                "Результат: Текущая поза запечена в ПК. Блоков: 2; кадров: 5; ключей системных свойств: 10.",
+                "Результат: Текущая поза запечена в FK. Блоков: 2; кадров: 5; ключей системных свойств: 10.",
             "Result: Bake Tweak & BB completed: 2 control(s), frames 1-3, 0 system property key(s).":
-                "Результат: Запекание «Правка и BB» завершено. Контроллеров: 2; кадры 1–3; ключей системных свойств: 0.",
+                "Результат: Запекание «Tweak & BB» завершено. Контроллеров: 2; кадры 1–3; ключей системных свойств: 0.",
         }
         for original, translated in examples.items():
             assert localization.report(original) == translated, localization.report(original)
@@ -81,7 +81,7 @@ def main():
             common.set_status(bpy.context, snap, level == "ERROR", severity=level)
             display = localization.report(bpy.context.scene.shot_rig_props.status_message).splitlines()
             assert display == [
-                f"Результат: ИК → ПК (Shin.R): {result}.",
+                f"Результат: IK → FK (Shin.R): {result}.",
                 f"Подробности: Совпадение позы: {(1-distance)*100:.1f}%.",
                 *([f"Действие: {action}"] if action else []),
             ]
@@ -119,14 +119,14 @@ def main():
             assert bpy.app.translations.pgettext_iface(prop.name, prop.translation_context) == russian
             assert bpy.app.translations.pgettext_tip(prop.description, prop.translation_context) != prop.description
         assert localization.report("Result: FK-Forearm.L: switched to IK.") == (
-            "Результат: FK-Forearm.L: выбрана система ИК."
+            "Результат: FK-Forearm.L: выбрана система IK."
         )
         assert common.info_disclosure_icon(True) == "RIGHTARROW"
         assert common.info_disclosure_icon(False) == "DOWNARROW_HLT"
         for key, label, description in (
-            ("fk", "ПК", "прямой кинематики"),
-            ("ik", "ИК", "инверсной кинематики"),
-            ("spline_ik", "Сплайновая ИК", "сплайновую ИК"),
+            ("fk", "FK", "прямой кинематики"),
+            ("ik", "IK", "инверсной кинематики"),
+            ("spline_ik", "Spline IK", "сплайновую IK"),
         ):
             prop = blocks.ShotRigBoneRule.bl_rna.properties[key]
             assert bpy.app.translations.pgettext_iface(prop.name, prop.translation_context) == label
@@ -139,7 +139,7 @@ def main():
         damped_track = blocks.ShotRigBoneRule.bl_rna.properties["damped_track"]
         assert bpy.app.translations.pgettext_iface(
             damped_track.name, damped_track.translation_context
-        ) == "Динамика ПК"
+        ) == "Динамика FK"
         assert localization.interface("Orientation Blocks ({count})", count=3) == "Блоки Ориентации (3)"
         assert localization.interface("Enable / Disable Mapping Block") == "Включить / Отключить Блок Сопоставления"
         assert localization.interface("Missing META ({name})", name="Target") == "Нет META (Target)"
@@ -157,7 +157,7 @@ def main():
             "Context: Blender cannot determine the direction in which a straight IK chain should bend.\n"
             "Action: Create a slight curve in the META bone chain in the intended bend direction, or disable IK for this block."
         )
-        assert "Проблема: Цепочка ИК «Shin.R» полностью прямая." in ik_message
+        assert "Проблема: Цепочка IK «Shin.R» полностью прямая." in ik_message
         assert "Контекст: Blender не может определить" in ik_message
         assert "Действие: Слегка согните цепочку костей META" in ik_message
         common.set_status(bpy.context, message)
