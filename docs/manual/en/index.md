@@ -1,6 +1,6 @@
 # Getting started with Shot_Rig
 
-**Shot_Rig 0.67.4 · Blender 5.2.0+**
+**Shot_Rig 0.67.5 · Blender 5.2.0+**
 
 Press **N** in the 3D Viewport to open the sidebar. The add-on has two tabs. Use **Shot_Rig** to set up the skeleton, generate controls and pose the character. Use **Shot_Retarget** to work with existing animation.
 

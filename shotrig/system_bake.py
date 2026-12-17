@@ -98,7 +98,7 @@ def sample_frames(context, rig, meta, plans, target, frames, guards, channels, e
     property_keys = tuple(sorted(system_keys | set(extra_keys)))
     controls = {bone.name: bone for plan in plans for bone in plan.controls}
     helpers = {}
-    if target == "FK" and dynamics.is_baked(rig):
+    if target == "FK" and dynamics.is_baked(rig, "FK"):
         helpers = {bone.get("shot_rig_dynamic_input"): rig.pose.bones[bone.name]
                    for bone in rig.data.bones if bone.get("shot_rig_dynamic_input") in controls}
         controls.update((bone.name, bone) for bone in helpers.values())

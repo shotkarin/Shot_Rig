@@ -52,7 +52,8 @@ def keyframe_rig_system_properties(rig_obj):
     keyed = 0
     for key in tuple(rig_obj.keys()):
         if is_shot_rig_system_property_key(key):
-            if key.startswith(_m_dynamics.INFLUENCE_PREFIXES) and _m_dynamics.is_baked(rig_obj):
+            if key.startswith(_m_dynamics.INFLUENCE_PREFIXES) and _m_dynamics.is_baked(
+                    rig_obj, "TWEAK" if key.startswith(_m_dynamics.tweak_dynamics.PREFIX) else "FK"):
                 continue
             try:
                 keyframe_rig_system_property(rig_obj, key)
@@ -3025,6 +3026,39 @@ def restore_managed_control_bake_channels(scene, rig_obj, samples):
                 setattr(bone, path, value)
                 bone.keyframe_insert(data_path=path, group=name)
 
+def _bake_with_dynamics(context, rig, system, operation):
+    if not bpy.ops.shot_rig.bake_dynamics.poll():
+        _m_retarget.set_retarget_status(rig, "Cannot bake dynamics in the current mode.", True)
+        return {"CANCELLED"}
+    anim = rig.animation_data_create()
+    source, slot = anim.action, anim.action_slot
+    fake = source and source.use_fake_user
+    # Sample live motion before changing system switches. Conversion
+    # copies the frozen Action; FK-only visual baking edits it in place.
+    try:
+        frozen = _m_dynamics.bake(context, rig, *retarget_frame_range(context, rig), system=system)
+    except (ValueError, RuntimeError, TypeError) as error:
+        _m_retarget.set_retarget_status(rig, f"Dynamics bake failed: {error}", True)
+        return {"CANCELLED"}
+    success = False
+    try:
+        result = operation(context)
+        success = "FINISHED" in result
+        return result
+    finally:
+        if not success:
+            anim.action = source
+            if slot:
+                anim.action_slot = slot
+            if source and _m_common.id_data_is_editable(source):
+                source.use_fake_user = fake
+            context.scene.frame_set(context.scene.frame_current, subframe=context.scene.frame_subframe)
+        if anim.action != frozen:
+            frozen.use_fake_user = False
+            if not frozen.users:
+                bpy.data.actions.remove(frozen)
+
+
 class SHOTRIG_OT_bake_control_group(bpy.types.Operator):
     bl_idname = "shot_rig.bake_control_group"
     bl_label = "Bake Control Group"
@@ -3041,7 +3075,7 @@ class SHOTRIG_OT_bake_control_group(bpy.types.Operator):
             ("TGT", "CTRL", "Bake all Simple Controls"),
             ("TWEAK", "Tweak", "Bake all Tweak controls"),
             ("BB", "BB", "Bake all B-Bone handle controls"),
-            ("TWEAK_BB", "Tweak & BB", "Bake Tweak controls and B-Bone handles together"),
+            ("TWEAK_BB", "Tweak & BB", "Bake Tweak controls and B-Bone handles including Tweak Dynamics. Only Selected skips dynamics."),
             ("FK", "FK", "Bake the existing FK controls"),
             ("IK", "IK", "Bake the existing IK controls"),
             ("SPL", "SPL", "Bake the existing Spline IK controls"),
@@ -3052,7 +3086,7 @@ class SHOTRIG_OT_bake_control_group(bpy.types.Operator):
     @classmethod
     def description(cls, _context, properties):
         return _m_localization.tooltip({
-            "TWEAK_BB": "Bake Tweak controls and B-Bone handles together",
+            "TWEAK_BB": "Bake Tweak controls and B-Bone handles including Tweak Dynamics. Only Selected skips dynamics.",
         }.get(properties.control_group, cls.bl_description))
 
     @classmethod
@@ -3075,6 +3109,13 @@ class SHOTRIG_OT_bake_control_group(bpy.types.Operator):
                 if context.object == rig_obj and context.mode == "POSE":
                     bpy.ops.object.mode_set(mode="OBJECT")
 
+        if (self.control_group == "TWEAK_BB" and _m_dynamics.tweak_dynamics.CONFIG in rig_obj
+                and not rig_obj.shot_rig_retarget_only_selected and not _m_dynamics.is_baked(rig_obj, "TWEAK")):
+            return _bake_with_dynamics(context, rig_obj, "TWEAK", self._bake_group)
+        return self._bake_group(context)
+
+    def _bake_group(self, context):
+        rig_obj = object_or_pose_bake_rig(context)
         group_label = {"TGT": "CTRL", "TWEAK": "Tweak", "TWEAK_BB": "Tweak & BB"}.get(self.control_group, self.control_group)
         controls = control_group_pose_bones(rig_obj, self.control_group)
         only_selected = bool(
@@ -3201,7 +3242,7 @@ class SHOTRIG_OT_bake_current_pose_to_system(bpy.types.Operator):
     @classmethod
     def description(cls, context, properties):
         if properties.target_system == "FK":
-            return _m_localization.tooltip("Bake to FK. A full FK bake includes live FK Dynamics and any linked Tweak Dynamics. Only Selected leaves simulation live.")
+            return _m_localization.tooltip("Bake to FK including FK Dynamics. Tweak Dynamics stays live. Only Selected skips dynamics.")
         return _m_localization.tooltip(cls.bl_description)
 
     def execute(self, context):
@@ -3211,38 +3252,9 @@ class SHOTRIG_OT_bake_current_pose_to_system(bpy.types.Operator):
         if (self.target_system != "FK" or self.rule_index >= 0 or not rig
                 or rig.shot_rig_retarget_only_selected
                 or rig.get(_m_dynamics.CONFIG, "[]") == "[]"
-                or _m_dynamics.is_baked(rig)):
+                or _m_dynamics.is_baked(rig, "FK")):
             return self._bake_controls(context)
-        if not bpy.ops.shot_rig.bake_dynamics.poll():
-            _m_retarget.set_retarget_status(rig, "Cannot bake dynamics in the current mode.", True)
-            return {"CANCELLED"}
-        anim = rig.animation_data_create()
-        source, slot = anim.action, anim.action_slot
-        fake = source and source.use_fake_user
-        # Sample live motion before changing system switches. Conversion
-        # copies the frozen Action; FK-only visual baking edits it in place.
-        try:
-            frozen = _m_dynamics.bake(context, rig, *retarget_frame_range(context, rig))
-        except (ValueError, RuntimeError, TypeError) as error:
-            _m_retarget.set_retarget_status(rig, f"Dynamics bake failed: {error}", True)
-            return {"CANCELLED"}
-        success = False
-        try:
-            result = self._bake_controls(context)
-            success = "FINISHED" in result
-            return result
-        finally:
-            if not success:
-                anim.action = source
-                if slot:
-                    anim.action_slot = slot
-                if source and _m_common.id_data_is_editable(source):
-                    source.use_fake_user = fake
-                context.scene.frame_set(context.scene.frame_current, subframe=context.scene.frame_subframe)
-            if anim.action != frozen:
-                frozen.use_fake_user = False
-                if not frozen.users:
-                    bpy.data.actions.remove(frozen)
+        return _bake_with_dynamics(context, rig, "FK", self._bake_controls)
 
     def _bake_controls(self, context):
         from . import system_bake

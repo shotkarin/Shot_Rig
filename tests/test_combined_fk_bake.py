@@ -61,8 +61,26 @@ rig.shot_rig_retarget_bake_location = True
 rig.shot_rig_retarget_bake_rotation = True
 rig.shot_rig_retarget_bake_scale = True
 assert bpy.ops.shot_rig.bake_current_pose_to_system(target_system="FK") == {"FINISHED"}, props.status_message
-assert dyn.is_baked(rig) and source != rig.animation_data.action
+assert dyn.is_baked(rig, "FK") and not dyn.is_baked(rig, "TWEAK")
+assert source != rig.animation_data.action
 assert len(bpy.data.actions) == count + 1
-error = max((a-b).length for f in reversed(live) for a,b in zip(live[f], pose(f)))
-print("Mixed peak", error)
-assert error < 1e-4 and rig[key] == 0.
+
+def compare(frames):
+    error = max((a-b).length for f in frames for a,b in zip(live[f], pose(f)))
+    print("Mixed peak", error)
+    assert error < 1e-4
+
+compare(live)
+first = rig.animation_data.action
+assert bpy.ops.shot_rig.bake_control_group(control_group="TWEAK_BB") == {"FINISHED"}
+assert dyn.is_baked(rig) and rig.animation_data.action != first
+compare(reversed(live))
+assert rig[key] == 0.
+rig.animation_data.action = source
+scene.frame_set(1)
+assert bpy.ops.shot_rig.bake_control_group(control_group="TWEAK_BB") == {"FINISHED"}
+assert dyn.is_baked(rig, "TWEAK") and not dyn.is_baked(rig, "FK")
+compare(live)
+assert bpy.ops.shot_rig.bake_current_pose_to_system(target_system="FK") == {"FINISHED"}
+assert dyn.is_baked(rig)
+compare(reversed(live))

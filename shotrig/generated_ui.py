@@ -637,7 +637,7 @@ def draw_generated_ui_leaf(layout, context, props, panel_rig, entry, active_key,
         key = _m_dynamics.tweak_dynamics.key(rule)
         if key in panel_rig:
             row = ik_box.row(align=True)
-            row.enabled = not _m_dynamics.is_baked(panel_rig)
+            row.enabled = not _m_dynamics.is_baked(panel_rig, "TWEAK")
             row.prop(panel_rig, _m_common.id_property_path(key), text="Tweak Dynamics: Influence",
                      slider=True, text_ctxt=_m_localization.CONTEXT)
 
@@ -649,7 +649,7 @@ def draw_fk_influence(layout, context, rig, rule):
                      text_ctxt=_m_localization.CONTEXT)
         return
     row = layout.row(align=True)
-    row.enabled = not _m_dynamics.is_baked(rig)
+    row.enabled = not _m_dynamics.is_baked(rig, "FK")
     path = _m_common.id_property_path(key)
     row.prop(rig, path, text="FK Dynamics: Influence", slider=True,
              text_ctxt=_m_localization.CONTEXT)

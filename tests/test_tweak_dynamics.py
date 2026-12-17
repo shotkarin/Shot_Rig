@@ -76,7 +76,9 @@ assert live[2][0].x * 16 > live[2][-1].x
 assert (live[60][-1] - Vector((1, 0, 0))).length < .0001
 assert error(reversed(live)) < .00001
 original = rig.animation_data.action
-dyn.bake(ctx, rig, 1, 60)
+rig.shot_rig_retarget_frame_start = 1
+rig.shot_rig_retarget_frame_end = 60
+assert bpy.ops.shot_rig.bake_control_group(control_group="TWEAK_BB") == {"FINISHED"}
 assert dyn.is_baked(rig) and error(live) < .00001
 rig.animation_data.action = original
 rig[key] = 0.

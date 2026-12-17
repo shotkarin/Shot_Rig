@@ -19,6 +19,8 @@ from .common import bl_info
 
 CONFIG = "shot_rig_fk_dynamics"
 BAKED = "shot_rig_dynamics_baked"
+FK_BAKED = "shot_rig_fk_baked"
+TWEAK_BAKED = "shot_rig_tweak_baked"
 INFLUENCE_PREFIX = "shot_rig_fk_influence_"
 INFLUENCE_PREFIXES = (INFLUENCE_PREFIX, tweak_dynamics.PREFIX)
 _states = {}
@@ -47,14 +49,21 @@ def influence_key(rule):
     return INFLUENCE_PREFIX + (rule.bone_uid or rule.bone_name)
 
 
-def is_baked(rig):
+def is_baked(rig, system=None):
     action = rig.animation_data.action if rig.animation_data else None
-    return bool(action and action.get(BAKED))
+    if not action or action.get(BAKED):  # legacy combined bake
+        return bool(action)
+    if system == "FK":
+        return bool(action.get(FK_BAKED))
+    if system == "TWEAK":
+        return bool(action.get(TWEAK_BAKED))
+    return bool(CONFIG in rig and (rig[CONFIG] == "[]" or action.get(FK_BAKED))
+                and (tweak_dynamics.CONFIG not in rig or action.get(TWEAK_BAKED)))
 
 
 def live_bone_factors(rig):
     """Yield the keyable local factors, not any unrelated custom properties."""
-    if CONFIG not in rig or is_baked(rig):
+    if CONFIG not in rig or is_baked(rig, "FK"):
         return
     for name, _, _, key, *_ in json.loads(rig[CONFIG]):
         bone = rig.pose.bones.get(name)
@@ -234,15 +243,15 @@ def _evaluate(scene, graph, rig, *, tick=False, timeline=False):
         return
     action = rig.animation_data.action if rig.animation_data else None
     uid = rig.session_uid
-    if CONFIG not in rig or (action and action.get(BAKED)):
+    if CONFIG not in rig or is_baked(rig):
         _states.pop(uid, None)
         return
     frame = scene.frame_current_final
     state = _states.get(uid)
     action_id = action.session_uid if action else 0
     if state is None or state.action != action_id:
-        state = Motion(json.loads(rig[CONFIG]), action=action_id)
-        if tweak_dynamics.CONFIG in rig:
+        state = Motion([] if is_baked(rig, "FK") else json.loads(rig[CONFIG]), action=action_id)
+        if tweak_dynamics.CONFIG in rig and not is_baked(rig, "TWEAK"):
             state.tweaks = tweak_dynamics.Chains(rig)
         if not state.links and not state.tweaks:
             return
@@ -251,7 +260,7 @@ def _evaluate(scene, graph, rig, *, tick=False, timeline=False):
                 rig, state.links, json.loads(rig[collisions.SETTINGS]),
                 state.tweaks.driven if state.tweaks else ())
             if curve_contacts.BINDINGS in rig:
-                state.curves = curve_contacts.CurveContacts(rig)
+                state.curves = curve_contacts.CurveContacts(rig, fk=bool(state.links), tweak=bool(state.tweaks))
         _states[uid] = state
     source = rig.evaluated_get(graph)
     world = source.matrix_world
@@ -431,12 +440,14 @@ def unregister():
     shot_rig_dynamics_reset(None)
 
 
-def bake(context, rig, start, end):
+def bake(context, rig, start, end, system=None):
     """Write the additive transforms into a copy of the active Action."""
     if start > end:
         raise ValueError("Bake frame range is invalid.")
-    controls = [rig.pose.bones.get(link[1]) for link in json.loads(rig[CONFIG])]
-    if (not controls and tweak_dynamics.CONFIG not in rig) or not all(controls):
+    fk = system != "TWEAK" and not is_baked(rig, "FK") and rig[CONFIG] != "[]"
+    tweak = system != "FK" and not is_baked(rig, "TWEAK") and tweak_dynamics.CONFIG in rig
+    controls = [rig.pose.bones.get(link[1]) for link in json.loads(rig[CONFIG])] if fk else []
+    if (not controls and not tweak) or not all(controls):
         raise ValueError("The dynamic controls have changed. Run Generate RIG.")
     scene = context.scene
     current = scene.frame_current, scene.frame_subframe
@@ -446,9 +457,13 @@ def bake(context, rig, start, end):
     samples = {}
     corrections = []
     if curve_contacts.BINDINGS in rig:
-        curves = curve_contacts.CurveContacts(rig)
-        corrections = [(con, curve_contacts.CHANNELS) for _, con in curve_contacts.offsets(rig, curves.joints)]
-    if tweak_dynamics.CONFIG in rig:
+        curves = curve_contacts.CurveContacts(rig, fk=fk, tweak=tweak)
+        # A shared contact offset must remain live until its last owner is baked.
+        remaining = curve_contacts.CurveContacts(rig, fk=not fk and not is_baked(rig, "FK"),
+                                                 tweak=not tweak and not is_baked(rig, "TWEAK"))
+        joints = set(curves.joints).difference(remaining.joints)
+        corrections = [(con, curve_contacts.CHANNELS) for _, con in curve_contacts.offsets(rig, sorted(joints))]
+    if tweak:
         tweaks = tweak_dynamics.Chains(rig)
         corrections.extend((con, (*curve_contacts.CHANNELS, "influence"))
                            for _, con in tweaks.constraints(rig))
@@ -467,11 +482,14 @@ def bake(context, rig, start, end):
                     path = control.path_from_id(channel)
                     for i, value in enumerate(getattr(control, channel)):
                         samples.setdefault((path, i), []).extend((frame, value))
-        label = "Dynamics" if tweak_dynamics.CONFIG in rig else "FK Dynamics"
+        label = "Dynamics" if fk and tweak else "Tweak Dynamics" if tweak else "FK Dynamics"
         output = original.copy() if original else bpy.data.actions.new(f"{rig.name} - {label}")
         if original:
             output.name = f"{original.name} - {label}"
-        output[BAKED] = True
+        if fk:
+            output[FK_BAKED] = True
+        if tweak:
+            output[TWEAK_BAKED] = True
         anim.action = output
         if slot:
             anim.action_slot_handle = slot.handle
@@ -512,8 +530,7 @@ class SHOTRIG_OT_bake_dynamics(bpy.types.Operator):
                 and context.mode in {"OBJECT", "POSE"} and common.id_data_is_editable(rig)
                 and rig.data.pose_position == "POSE"):
             return False
-        return not (rig.animation_data and (rig.animation_data.use_tweak_mode or
-                    (rig.animation_data.action and rig.animation_data.action.get(BAKED))))
+        return not is_baked(rig) and not (rig.animation_data and rig.animation_data.use_tweak_mode)
 
     def execute(self, context):
         from . import posing, retarget

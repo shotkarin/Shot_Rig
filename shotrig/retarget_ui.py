@@ -380,9 +380,6 @@ def draw_retarget_bake(layout, rig_obj):
         options.prop(rig_obj, "shot_rig_export_target", text="Export Rig", text_ctxt=_m_localization.CONTEXT)
         options.prop(rig_obj, "shot_rig_export_shape_corrections",
                     text=_m_common.EXPORT_MESH_CORRECTION_LABEL, text_ctxt=_m_localization.CONTEXT)
-    if _m_dynamics.tweak_dynamics.CONFIG in rig_obj:
-        box.operator("shot_rig.bake_dynamics", text="Bake Dynamics",
-                     text_ctxt=_m_localization.CONTEXT, icon="ACTION")
     if not buttons:
         return
 
@@ -606,7 +603,6 @@ def draw_combined_retarget_info(layout, context, meta_obj, rig_obj):
 
 # Runtime dependencies are imported after definitions to break import cycles.
 from . import common as _m_common
-from . import dynamics as _m_dynamics
 from . import pairing as _m_pairing
 from . import posing as _m_posing
 from . import retarget as _m_retarget

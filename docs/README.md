@@ -1,4 +1,4 @@
-# Shot_Rig 0.67.4
+# Shot_Rig 0.67.5
 
 **Blender 5.2.0 or later.** Tested in Blender 5.3.1.
 
@@ -15,6 +15,10 @@ Choose **Deform** and **FK** for a first test. Add **IK** for a bent chain with 
 - **Shot_Retarget** maps motion from **TARGET**, bakes controls and prepares export copies.
 - **File → Export → Shot_Rig (.fbx)** exports **DEF** under a static **Root**. Use **Include Meshes** with **Automatic Mesh Correction** when the mesh needs bend or stretch corrections.
 - **Add Export Action** replaces matching clips without asking. Keep a backup before rebuilding or replacing clips.
+
+## Changes in 0.67.5
+
+**FK** and **Tweak & BB** now bake their own dynamics independently. To bake both, keep the first output Action active for the second bake. **Only Selected** leaves both simulations live.
 
 ## Changes in 0.67.4
 

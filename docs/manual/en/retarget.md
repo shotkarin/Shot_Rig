@@ -8,7 +8,7 @@ If the motion is already on your **RIG**, start with **RIG Controls Bake**. Use 
 | --- | --- |
 | Convert animation to a different control system | **FK**, **IK** or **SPL** — the system that should receive the keys |
 | Key a group of controls | **CTRL** or **Tweak & BB** |
-| Save simulation | **FK** for a full bake with **FK Dynamics**; **Bake Dynamics** for a simulation-only bake when **Tweak Dynamics** is present |
+| Bake dynamics | **FK** for **FK Dynamics**, **Tweak & BB** for **Tweak Dynamics** |
 | Transfer motion from another skeleton | **TARGET → Auto Retarget → Bake Retarget** |
 | Prepare the first clip or add another | **Prepare Export Rig** or **Add Export Action** |
 
@@ -27,13 +27,15 @@ The [magnet in Shot_Rig](controls.md) matches controls to a pose on one frame. T
 3. Click the **destination** system. For **IK** to **FK**, click **FK**. For **FK** to **IK**, click **IK**. Only systems available on this rig appear.
 4. The result is a separate Action. Check the pose match percentage in **Info**. Compare the result with the original on frames where hands or feet should stay planted.
 
-**CTRL** and **Tweak & BB** key the corresponding groups in the current Action without switching systems. Here **Only Selected** limits the bake to individual controls rather than whole chains.
+**CTRL** and **Tweak & BB** key the corresponding groups in the current Action (or a copy when recording dynamics) without switching systems. Here **Only Selected** limits the bake to individual controls rather than whole chains.
 
 ## Bake dynamics
 
-With **FK Dynamics** configured, turn off **Only Selected** and click **FK**. The new Action records all simulation, including **Tweak Dynamics**, and converts compatible chains to **FK**. Playback no longer runs the simulation twice. Select the original Action to resume live motion.
+Turn off **Only Selected** and set the frame range. If both systems are active, click **FK**. Compatible chains switch to **FK** and the new Action records **FK Dynamics**. **Tweak Dynamics** stays live.
 
-**Only Selected** leaves simulation live because it can only be disabled for the whole Action. When **Tweak Dynamics** is present, **Bake Dynamics** records all simulation without changing control systems, even on rigs without **FK**. See [Dynamics and collisions](dynamics.md).
+Keep the resulting Action active and click **Tweak & BB** for the same range. The final Action keeps the **FK** keys and adds **Tweak** and **BB** motion including **Tweak Dynamics**. On a rig without **FK**, use this step alone.
+
+**Only Selected** skips dynamics. Select the original Action to restore both live simulations. See [Dynamics and collisions](dynamics.md).
 
 ## Transfer motion from another skeleton
 

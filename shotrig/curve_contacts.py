@@ -118,8 +118,8 @@ def offsets(rig, names):
 
 
 class CurveContacts:
-    def __init__(self, rig):
-        self.segments = json.loads(rig[BINDINGS])
+    def __init__(self, rig, *, fk=True, tweak=True):
+        self.segments = [row for row in json.loads(rig[BINDINGS]) if (fk if row[1] else tweak)]
         self.controls = {n for row in self.segments for n in row[3:]}
         self.joints = tuple(sorted(self.controls))
         self.orgs = {row[0]: row[1] for row in self.segments if row[1]}

@@ -12,4 +12,4 @@ In Pose Mode animate **Influence** between 0 (original pose) and 1 (simulation).
 
 Enable **Collision** under the relevant dynamics system. Pick a **Collection** of simple shoulder and head meshes and set **Radius** to the clearance in world units. Nested collections and evaluated mesh deformation are considered. Avoid meshes driven by these same dynamic links. Keep the fixed base outside the collider.
 
-Replay from the start. Contact is tested on links, not every hair vertex; fast motion may skip a collision. For repeatable out-of-order rendering, use **FK** with **Only Selected** off for **FK Dynamics**, or **Bake Dynamics** when **Tweak Dynamics** is present in [Shot_Retarget](retarget.md). Select the original Action to resume live motion.
+Replay from the start. Contact is tested on links, not every hair vertex; fast motion may skip a collision. For out-of-order rendering, turn off **Only Selected** in [Shot_Retarget](retarget.md) and bake each active system: **FK** for **FK Dynamics**, **Tweak & BB** for **Tweak Dynamics**.
