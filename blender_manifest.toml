@@ -1,10 +1,11 @@
 schema_version = "1.0.0"
 
 id = "shot_rig"
-version = "0.67.5"
+version = "0.69.1"
 name = "Shot_Rig"
-tagline = "Build flexible bone-block rigs with clean Root and DEF export"
+tagline = "Rig dynamic bone chains, retarget animation and export FBX"
 maintainer = "shot_karin"
+website = "https://shotkarin.github.io/Shot_Rig/"
 type = "add-on"
 
 tags = ["Animation", "Rigging"]
@@ -45,6 +46,7 @@ paths = [
   "shotrig/export_rig.py",
   "shotrig/export_skin.py",
   "shotrig/export_slots.py",
+  "shotrig/force_fields.py",
   "shotrig/generated_ui.py",
   "shotrig/generation.py",
   "shotrig/handlers.py",

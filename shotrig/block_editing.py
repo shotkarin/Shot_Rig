@@ -24,10 +24,11 @@ _FLAGS = (
 _SHAPE_SCALES = {
     f"{kind}_shape_uniform_scale": kind for kind, _label in _m_common.BONE_SHAPE_LABELS
 }
-_FIELDS = (*_FLAGS, "bbone_segments", "subdivide",
-           "tweak_stiffness", "tweak_damping", "tweak_gravity",
+_COLLECTIONS = {"dynamics_collection", "tweak_collection", "dynamics_field_collection", "tweak_field_collection"}
+_FIELDS = (*_FLAGS, "bbone_segments", "subdivide", "dynamics_field_collection", "tweak_field_collection",
+           "tweak_stiffness", "tweak_damping", "tweak_gravity", "tweak_fields",
            "tweak_collision", "tweak_collection", "tweak_radius",
-           "dynamics_stiffness", "dynamics_damping", "dynamics_gravity",
+           "dynamics_stiffness", "dynamics_damping", "dynamics_gravity", "dynamics_fields",
            "dynamics_collision", "dynamics_collection", "dynamics_radius",
            "spline_control_count", *_SHAPE_SCALES)
 _UNDO_TOKEN = "shot_rig_block_undo_token"
@@ -58,9 +59,10 @@ def _rule_for_bone(props, bone):
 
 
 def _available(rule, field):
-    if field in {"tweak_stiffness", "tweak_damping", "tweak_gravity", "tweak_collision",
-                 "tweak_collection", "tweak_radius"}:
+    if field in {"tweak_stiffness", "tweak_damping", "tweak_gravity", "tweak_fields", "tweak_collision",
+                 "tweak_collection", "tweak_radius", "tweak_field_collection"}:
         return (rule.deform and rule.tweak and rule.tweak_dynamics
+                and (field != "tweak_field_collection" or rule.tweak_fields > 0)
                 and (field not in {"tweak_collection", "tweak_radius"} or rule.tweak_collision))
     if kind := _SHAPE_SCALES.get(field):
         return _m_blocks.bone_shape_scale_is_available(rule, kind)
@@ -68,6 +70,7 @@ def _available(rule, field):
         return rule.deform
     if field.startswith("dynamics_"):
         return (rule.fk and rule.damped_track and not rule.target
+                and (field != "dynamics_field_collection" or rule.dynamics_fields > 0)
                 and (field not in {"dynamics_collection", "dynamics_radius"} or rule.dynamics_collision))
     if field == "spline_control_count":
         return rule.spline_ik and not rule.target
@@ -104,7 +107,7 @@ def _journal_values(bone):
 
 def _record_edit_undo(bone, before, rule):
     after = {key: value for key, value in rule.items()
-             if isinstance(value, (bool, int, float)) or key in {"dynamics_collection", "tweak_collection"}}
+             if isinstance(value, (bool, int, float)) or key in _COLLECTIONS}
     changed = {key for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
     if not changed:
         return
@@ -203,7 +206,7 @@ def _accessors(field, default):
         rule = resolve(bone)
         if rule is not None and _available(rule, field) and getattr(rule, field) != value:
             before = ({key: val for key, val in rule.items()
-                       if isinstance(val, (bool, int, float)) or key in {"dynamics_collection", "tweak_collection"}}
+                       if isinstance(val, (bool, int, float)) or key in _COLLECTIONS}
                       if isinstance(bone, bpy.types.EditBone) else None)
             # Assign the canonical RNA property so dependent block settings are updated.
             setattr(rule, field, value)

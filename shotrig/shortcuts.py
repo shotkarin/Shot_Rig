@@ -898,6 +898,9 @@ class SHOTRIG_OT_sidebar_shortcut(bpy.types.Operator):
                     owner, target = _m_retarget.retarget_pair_for_context(context)
                 if owner is not None and target is not None:
                     return bpy.ops.shot_rig.switch_retarget_rig()
+                meta, rig = _m_pairing.rig_pair_for_object(active, repair=False)
+                if meta and rig:
+                    return bpy.ops.shot_rig.switch_retarget_rig(destination="RIG" if active == meta else "META")
                 return {"CANCELLED"}
             if scope == "MAIN" and (
                 _m_visibility.pair_is_ready(props)

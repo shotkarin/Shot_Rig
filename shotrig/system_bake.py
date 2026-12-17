@@ -180,9 +180,9 @@ def write_action(context, rig, target, output, frames, guards, switch_paths, req
     anim = rig.animation_data_create()
     source = anim.action
     slot = anim.action_slot
-    baked = source.copy() if source else bpy.data.actions.new(f"{rig.name} - Bake {target}")
+    baked = source.copy() if source else bpy.data.actions.new(common.baked_action_name(rig.name))
     if source:
-        baked.name = f"{source.name} - Bake {target}"
+        baked.name = common.baked_action_name(source.name)
     try:
         anim.action = baked
         if slot is not None:

@@ -52,7 +52,7 @@ def setup(divisions=1):
     addon.draw_active_bone_rule(panel, ctx, props, rule)
     fields = [name.removeprefix("shot_rig_block_") for kind, name in panel.calls if kind.startswith("prop")]
     i = fields.index("dynamics_gravity")
-    assert fields[i+1:i+4] == ["dynamics_collision","dynamics_collection","dynamics_radius"], fields
+    assert fields[i+1:i+5] == ["dynamics_fields","dynamics_collision","dynamics_collection","dynamics_radius"], fields
     assert addon.serialize_bone_rule(rule)["dynamics_collection"] == outer.name
     assert bpy.ops.shot_rig.generate(reuse_ik_angles=True) == {"FINISHED"}, props.status_message
     rig.rotation_euler.y = math.pi / 2

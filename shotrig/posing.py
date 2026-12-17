@@ -1923,7 +1923,15 @@ def draw_active_bone_rule(layout, context, props, rule):
         # Native checkboxes keep the same alignment with one or many bones selected.
         field(layout, name, **kwargs)
 
-    def collision_fields(layout, prefix):
+    def dynamics_options(layout, prefix):
+        for suffix in ("_stiffness", "_damping", "_gravity", "_fields"):
+            field(layout, prefix + suffix, slider=True)
+        if getattr(rule, prefix + "_fields"):
+            row = layout.row(align=True)
+            name = prefix + "_field_collection"
+            group = getattr(rule, name)
+            row.alert = bool(group and not bpy.data.collections.get(group))
+            _m_block_editing.draw_collision_collection(row, rule, editor_bone, name)
         flag(layout, prefix + "_collision")
         if getattr(rule, prefix + "_collision"):
             collection_row = layout.row(align=True)
@@ -2033,9 +2041,7 @@ def draw_active_bone_rule(layout, context, props, rule):
         details = tweak_split.column(align=True)
         flag(details, "tweak_dynamics")
         if rule.tweak_dynamics:
-            for prop in ("tweak_stiffness", "tweak_damping", "tweak_gravity"):
-                field(details, prop, slider=True)
-            collision_fields(details, "tweak")
+            dynamics_options(details, "tweak")
 
     target_row = settings.row(align=True)
     target_row.enabled = not (
@@ -2053,9 +2059,7 @@ def draw_active_bone_rule(layout, context, props, rule):
         fk_details = fk_split.column(align=True)
         flag(fk_details, "damped_track")
         if rule.damped_track:
-            for prop in ("dynamics_stiffness", "dynamics_damping", "dynamics_gravity"):
-                field(fk_details, prop, slider=True)
-            collision_fields(fk_details, "dynamics")
+            dynamics_options(fk_details, "dynamics")
 
     ik_row = settings.row(align=True)
     ik_row.enabled = not rule.target
@@ -3057,6 +3061,17 @@ def _bake_with_dynamics(context, rig, system, operation):
             frozen.use_fake_user = False
             if not frozen.users:
                 bpy.data.actions.remove(frozen)
+        if success and anim.action:
+            anim.action.name = _m_common.baked_action_name(source.name if source else rig.name)
+            _report_action_change(rig, source)
+
+
+def _report_action_change(rig, source):
+    current = rig.animation_data.action if rig.animation_data else None
+    if current and current != source:
+        message = rig.shot_rig_retarget_status_message.splitlines()
+        message.insert(1, f"Details: {source.name if source else '—'} → {current.name}")
+        _m_retarget.set_retarget_status(rig, "\n".join(message))
 
 
 class SHOTRIG_OT_bake_control_group(bpy.types.Operator):
@@ -3253,7 +3268,11 @@ class SHOTRIG_OT_bake_current_pose_to_system(bpy.types.Operator):
                 or rig.shot_rig_retarget_only_selected
                 or rig.get(_m_dynamics.CONFIG, "[]") == "[]"
                 or _m_dynamics.is_baked(rig, "FK")):
-            return self._bake_controls(context)
+            source = rig.animation_data.action if rig and rig.animation_data else None
+            result = self._bake_controls(context)
+            if rig and "FINISHED" in result:
+                _report_action_change(rig, source)
+            return result
         return _bake_with_dynamics(context, rig, "FK", self._bake_controls)
 
     def _bake_controls(self, context):

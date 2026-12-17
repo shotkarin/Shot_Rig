@@ -55,7 +55,7 @@ def _feedback(obj, rig, driven):
     for con in obj.constraints:
         if getattr(con, "target", None) == rig and getattr(con, "subtarget", "") in driven:
             return True
-    for owner in (obj, obj.data, obj.data.shape_keys):
+    for owner in (obj, obj.data, getattr(obj.data, "shape_keys", None)):
         if not owner or not owner.animation_data:
             continue
         for driver in owner.animation_data.drivers:

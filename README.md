@@ -1,10 +1,22 @@
 <h1><img src="docs/manual/img/shot-karin.png" width="64" height="64" align="absmiddle" alt=""> Shot_Rig</h1>
 
-Build animator controls on an existing Blender armature. Use FK, IK, splines and local deformation controls on the same character, then export a separate skeleton containing Root and DEF bones.
+Shot_Rig turns an existing Blender armature into an animation rig. Choose **FK**, **IK**, **Spline IK** or **Tweak** controls for each chain, preview dynamic motion as you animate, and use **Shot_Retarget** to transfer or bake a performance. Export multiple clips on a separate FBX skeleton containing only **Root** and **DEF** bones.
 
-**0.67.5** · Blender 5.2.0 minimum · Tested with 5.3.1
+**0.69.1** · Blender 5.2.0 minimum · Tested with 5.3.1
 
 **[Download latest release](https://github.com/shotkarin/Shot_Rig/releases/latest)** · [English manual](https://shotkarin.github.io/Shot_Rig/) · [Руководство на русском](https://shotkarin.github.io/Shot_Rig/ru/)
+
+## Dynamic chains
+
+Give a tail follow-through with **FK Dynamics**, or use **Tweak Dynamics** to make a strand bend along a single subdivided bone, even without **FK**. Both systems run during playback without a preliminary bake. Animate **Influence** to blend the simulation with hand-keyed poses.
+
+Choose which meshes the chain can collide with and which force fields affect it. For example, put wind for hair and wind for clothing in different collections. The field filter is independent of the collision collection. [Set up a dynamic chain](https://shotkarin.github.io/Shot_Rig/dynamics.html)
+
+## What’s new since 0.67.5
+
+- **Force Fields** supports 12 field types, including **Wind**, **Turbulence**, **Curve Guide** and **Fluid Flow** from a fixed gas domain. The default response is zero, so existing scenes keep their motion.
+- **Shot_Retarget** now switches between **META** and **RIG** without a **TARGET**. When baking creates an Action, its name gets a ` - Baked` suffix and **Info** shows both names.
+- **RIG Export** now groups **Prepare Export Rig**, **Add Export Action**, the export rig selector and **Automatic Mesh Correction** below the bake controls.
 
 ## What can I do with Shot_Rig?
 

@@ -26,7 +26,7 @@ def key(rule):
     return PREFIX + (rule.bone_uid or rule.bone_name)
 
 
-def advance(points, previous, dt, stiffness, damping, gravity, influence):
+def advance(points, previous, dt, stiffness, damping, gravity, influence, fields=None, response=0., uid=None):
     """Integrate world tangents, then reconstruct a chain of exact input lengths.
 
     Response varies with arc length, not subdivision count. Angular springs
@@ -50,6 +50,14 @@ def advance(points, previous, dt, stiffness, damping, gravity, influence):
         # A downward bias larger than a vertical link would flip it by 180°
         # at a single joint. Project gravity onto its tangent plane instead.
         down = Vector((0., 0., -gravity * 90. / frequency**2))
+        resistance = 0.
+        if response and fields and fields.samples:
+            speed = Vector()
+            if previous:
+                direction, angular = previous[1][i]
+                speed = angular.cross(direction)
+            bias, resistance = fields.response(uid, points[i] + axis * .5, response, speed)
+            down += bias * (90. / frequency**2)
         goal = (rest + down - rest * rest.dot(down)).normalized()
         direction, velocity = previous[1][i] if previous else (goal, Vector())
         if previous:
@@ -57,7 +65,7 @@ def advance(points, previous, dt, stiffness, damping, gravity, influence):
             offset = direction - travel * (1.6 * fraction)
             if offset.length > 1e-6:
                 direction = offset.normalized()
-            drag = exp(-(0.4 + 2.3 * damping) * frequency * h)
+            drag = exp(-((0.4 + 2.3 * damping) * frequency + resistance) * h)
             for _ in range(steps):
                 cross = direction.cross(goal)
                 sine = cross.length
@@ -115,7 +123,7 @@ def configure(rig, rule_map):
             start, end = end, start
         uid = key(rule)
         edges.setdefault(uid, []).append((start.name, end.name))
-        presets[uid] = (rule.tweak_stiffness, rule.tweak_damping, rule.tweak_gravity)
+        presets[uid] = (rule.tweak_stiffness, rule.tweak_damping, rule.tweak_gravity, rule.tweak_fields)
     paths = [(uid, path, *presets[uid]) for uid, group in edges.items() for path in _paths(group)]
     # A branch or adjacent block may start on a point solved by a different
     # path. Use the corrected anchor even if the DEF bones were reordered.
@@ -197,6 +205,9 @@ def configure(rig, rule_map):
 class Chains:
     def __init__(self, rig):
         self.paths = json.loads(rig[CONFIG])
+        for path in self.paths:
+            if len(path) == 5:
+                path.append(0.)
         self.driven = {n for _, path, *_ in self.paths for n in path[1:]}
         self.particles = {}
         self.last = {}
@@ -269,7 +280,7 @@ class Chains:
                     con.to_min_x_rot, con.to_min_y_rot, con.to_min_z_rot = rotation.to_euler("XYZ")
                     con.influence = 1.
 
-    def solve(self, graph, rig, dt, replay, contacts=None):
+    def solve(self, graph, rig, dt, replay, contacts=None, fields=None):
         channels = dict(self.constraints(rig))
         tangents = dict(self.tangent_constraints(rig))
         for con in (*channels.values(), *tangents.values()):
@@ -283,7 +294,7 @@ class Chains:
         inverse = world.inverted_safe()
         particles, output, solved = {}, {}, {}
         moving = False
-        for uid, path, stiffness, damping, gravity in self.paths:
+        for uid, path, stiffness, damping, gravity, response in self.paths:
             weight = common.clamp_factor(source.get(uid, 1.))
             if not weight or path[0] not in pose or not all(n in channels for n in path[1:]):
                 continue
@@ -296,7 +307,7 @@ class Chains:
                 result, particles[tag] = replay[tag]
             else:
                 result, particles[tag], active = advance(
-                    points, self.particles.get(tag), dt, stiffness, damping, gravity, weight)
+                    points, self.particles.get(tag), dt, stiffness, damping, gravity, weight, fields, response, uid)
                 if contacts and uid in contacts.settings:
                     # Preserve each link length; propagate a contact to the rest of the chain.
                     # Evaluate the curved B-Bone centreline separately after this shaft pass.

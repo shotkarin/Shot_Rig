@@ -1012,6 +1012,16 @@ class ShotRigBoneRule(bpy.types.PropertyGroup):
         translation_context=_m_localization.CONTEXT,
         description="Pull the chain down along the world Z axis",
     )
+    dynamics_fields: bpy.props.FloatProperty(
+        name="Force Fields", default=0., min=0., max=1., subtype="FACTOR", options=set(),
+        translation_context=_m_localization.CONTEXT,
+        description="Scale the response to supported force fields. Zero ignores fields",
+    )
+    dynamics_field_collection: bpy.props.StringProperty(
+        name="Collection", default="", options=set(),
+        translation_context=_m_localization.CONTEXT,
+        description="Use force fields in this collection and its children. Leave empty for the entire view layer",
+    )
     dynamics_collision: bpy.props.BoolProperty(
         name="Collision", default=False, options=set(),
         translation_context=_m_localization.CONTEXT,
@@ -1143,6 +1153,16 @@ class ShotRigBoneRule(bpy.types.PropertyGroup):
         name="Gravity", default=0., min=0., max=1., subtype="FACTOR", options=set(),
         translation_context=_m_localization.CONTEXT,
         description="Pull the chain down along the world Z axis",
+    )
+    tweak_fields: bpy.props.FloatProperty(
+        name="Force Fields", default=0., min=0., max=1., subtype="FACTOR", options=set(),
+        translation_context=_m_localization.CONTEXT,
+        description="Scale the response to supported force fields. Zero ignores fields",
+    )
+    tweak_field_collection: bpy.props.StringProperty(
+        name="Collection", default="", options=set(),
+        translation_context=_m_localization.CONTEXT,
+        description="Use force fields in this collection and its children. Leave empty for the entire view layer",
     )
     tweak_collision: bpy.props.BoolProperty(
         name="Collision", default=False, options=set(),

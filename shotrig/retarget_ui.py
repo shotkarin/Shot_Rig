@@ -112,7 +112,7 @@ def draw_retarget_object_navigation(
 
     def navigation_row(role, obj, role_icon, mode="POSE"):
         row = object_column.row(align=True)
-        show_action = context.mode == "OBJECT" or active == target_obj
+        show_action = context.mode == "OBJECT" or active != obj
         navigation_action(row, role, obj, mode, text=obj.name if obj else _m_localization.interface("Missing {role}", role=role),
                           icon=role_icon, enabled=show_action)
 
@@ -370,9 +370,13 @@ def draw_retarget_bake(layout, rig_obj):
     settings = box.row(align=True)
     settings.prop(rig_obj, "shot_rig_sync_length", text="Sync Length", text_ctxt=_m_localization.CONTEXT)
     settings.operator("shot_rig.sync_bake_range", text="Now", text_ctxt=_m_localization.CONTEXT, icon="FILE_REFRESH")
+    if buttons:
+        draw_control_buttons(box, buttons)
     if _m_storage.rig_has_runtime_rules(rig_obj) and any(
         bone.use_deform and bone.name.startswith(_m_common.DEF_PREFIX) for bone in rig_obj.data.bones
     ):
+        box = layout.box()
+        box.label(text="RIG Export", text_ctxt=_m_localization.CONTEXT)
         export = box.row(align=True)
         export.operator("shot_rig.prepare_export_rig", text="Prepare Export Rig", text_ctxt=_m_localization.CONTEXT, icon="EXPORT")
         export.operator("shot_rig.add_export_action", text="Add Export Action", text_ctxt=_m_localization.CONTEXT, icon="ACTION")
@@ -380,9 +384,9 @@ def draw_retarget_bake(layout, rig_obj):
         options.prop(rig_obj, "shot_rig_export_target", text="Export Rig", text_ctxt=_m_localization.CONTEXT)
         options.prop(rig_obj, "shot_rig_export_shape_corrections",
                     text=_m_common.EXPORT_MESH_CORRECTION_LABEL, text_ctxt=_m_localization.CONTEXT)
-    if not buttons:
-        return
 
+
+def draw_control_buttons(box, buttons):
     columns = 2 if len(buttons) == 4 else min(3, len(buttons))
     grid = box.grid_flow(row_major=True, columns=columns, even_columns=True, align=True)
     for operator, value, label in buttons:

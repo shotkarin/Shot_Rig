@@ -45,11 +45,13 @@ class BakeLayout:
 def assert_panel(addon, rig, names):
     layout = BakeLayout()
     addon.draw_retarget_bake(layout, rig)
-    assert layout.boxes == 1
-    assert layout.labels == ["RIG Controls Bake" if names else "Retarget Bake"]
     export = [name for op, name, _ in layout.buttons if op == "shot_rig.prepare_export_rig"]
     available = addon.rig_has_runtime_rules(rig) and any(b.use_deform and b.name.startswith("DEF-") for b in rig.data.bones)
     assert export == (["Prepare Export Rig"] if available else [])
+    assert layout.boxes == 1 + int(available)
+    assert layout.labels == ["RIG Controls Bake" if names else "Retarget Bake"] + (["RIG Export"] if available else [])
+    if available:
+        assert [op for op, _, _ in layout.buttons[-2:]] == ["shot_rig.prepare_export_rig", "shot_rig.add_export_action"]
     assert layout.props == [(rig, f"shot_rig_retarget_{key}") for key in ("only_selected", "frame_start", "frame_end")] + [(rig,"shot_rig_sync_length")] + (
         [(rig, "shot_rig_export_target"), (rig, "shot_rig_export_shape_corrections")] if available else [])
     actions = [name for op, name, _ in layout.buttons if op == "shot_rig.add_export_action"]
@@ -179,6 +181,20 @@ def test_systems(addon):
     rule.deform = rule.tweak = False
     rig = generate(addon, meta, props)
     assert_panel(addon, rig, ["FK", "IK", "CTRL"])
+    ctx = bpy.context
+    addon.switch_to_object_mode(ctx)
+    addon.select_active(ctx, rig)
+    assert bpy.ops.shot_rig.go_to_retarget_object(target="META") == {"FINISHED"}
+    assert ctx.object == meta and ctx.mode == "EDIT_ARMATURE"
+    for role, obj, mode in (("RIG", rig, "POSE"), ("META", meta, "EDIT_ARMATURE")):
+        assert bpy.ops.shot_rig.switch_retarget_rig(destination=role) == {"FINISHED"}
+        assert ctx.object == obj and ctx.mode == mode
+    addon.switch_to_object_mode(ctx)
+    assert bpy.ops.shot_rig.go_to_retarget_object(target="RIG") == {"FINISHED"}
+    assert ctx.object == rig and ctx.mode == "POSE"
+    for obj in (meta, rig):
+        assert bpy.ops.shot_rig.sidebar_shortcut(scope="RETARGET", action="SWITCH") == {"FINISHED"}
+        assert ctx.object == obj
     rule.ik = False
     rule.spline_ik = True
     # Pending edits in META do not describe the existing generated rig.

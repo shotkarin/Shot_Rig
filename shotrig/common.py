@@ -11,12 +11,12 @@ import zlib
 bl_info = {
     "name": "Shot_Rig",
     "author": "shot_karin",
-    "version": (0, 67, 5),
+    "version": (0, 69, 1),
     "blender": (5, 2, 0),
     "location": "View3D > Sidebar > Shot_Rig",
     "description": (
-        "Build flexible animation rigs from Bone Blocks "
-        "with a clean Root and DEF export skeleton"
+        "Build rigs with dynamic FK and Tweak chains, retarget animation "
+        "and export a separate Root and DEF skeleton to FBX"
     ),
     "category": "Rigging",
 }
@@ -795,6 +795,11 @@ def list_name_matcher(ui_list):
     match = re.compile(fnmatch.translate("*" + pattern + "*"), re.IGNORECASE).match
     invert = ui_list.use_filter_invert
     return lambda *names: any(name and match(name) for name in names) != invert
+
+
+def baked_action_name(name):
+    base = re.sub(r" - Baked(?:\.\d+)?$", "", name)
+    return base.encode("utf-8")[:51].decode("utf-8", "ignore") + " - Baked"
 
 
 def format_actionable_status(message, is_error=False):

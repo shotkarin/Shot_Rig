@@ -1717,6 +1717,9 @@ class SHOTRIG_OT_switch_retarget_rig(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
+        if context.mode in {"OBJECT", "EDIT_ARMATURE", "POSE"} and all(
+                _m_pairing.rig_pair_for_object(_m_pairing.get_context_armature(context), repair=False)):
+            return True
         if context.mode in {"OBJECT", "EDIT_ARMATURE"}:
             meta_obj, target_obj = _m_orientation.orientation_pair_for_context(context)
             if (
@@ -1743,11 +1746,8 @@ class SHOTRIG_OT_switch_retarget_rig(bpy.types.Operator):
             if meta_obj is None and rig_obj is not None:
                 meta_obj = _m_pairing.source_meta_for_rig(rig_obj)
             if rig_obj is None and meta_obj is not None:
-                candidate = props.rig_object
-                if (
-                    _m_pairing.object_is_scene_linked(candidate, context.scene)
-                    and props.meta_object == meta_obj
-                ):
+                candidate = _m_pairing.linked_rig_for_meta(meta_obj)
+                if _m_pairing.object_is_scene_linked(candidate, context.scene):
                     rig_obj = candidate
             target_obj = None
             if active == meta_obj and meta_obj is not None:
@@ -2001,14 +2001,10 @@ def retarget_object_navigation_pair(
     orientation_meta=None,
     rig_obj=None,
 ):
-    props = _m_common.get_props(context)
     resolved_rig = rig_obj
     if resolved_rig is None and orientation_meta is not None:
-        candidate = props.rig_object
-        if (
-            _m_pairing.object_is_scene_linked(candidate, context.scene)
-            and props.meta_object == orientation_meta
-        ):
+        candidate = _m_pairing.linked_rig_for_meta(orientation_meta)
+        if _m_pairing.object_is_scene_linked(candidate, context.scene):
             resolved_rig = candidate
     if resolved_rig is None:
         resolved_rig = retarget_context_rig(context)
@@ -2061,7 +2057,7 @@ class SHOTRIG_OT_go_to_retarget_object(bpy.types.Operator):
             rig_obj=rig_obj,
         )
         if self.target == "META":
-            destination = orientation_meta
+            destination = orientation_meta or (_m_pairing.source_meta_for_rig(rig_obj) if rig_obj else None)
             destination_mode = "EDIT"
         elif self.target == "RIG":
             destination = rig_obj

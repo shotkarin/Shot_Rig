@@ -13,7 +13,7 @@ import bpy
 from bpy.app.handlers import persistent
 from mathutils import Quaternion, Vector
 
-from . import collisions, common, curve_contacts, localization, mechanics, tweak_dynamics, visibility
+from . import collisions, common, curve_contacts, force_fields, localization, mechanics, tweak_dynamics, visibility
 from .common import bl_info
 
 
@@ -35,6 +35,7 @@ class Motion:
     contacts: collisions.CollisionWorld | None = None
     curves: curve_contacts.CurveContacts | None = None
     tweaks: tweak_dynamics.Chains | None = None
+    fields: force_fields.FieldWorld | None = None
     frame: float | None = None
     action: int = 0
     inputs: tuple = ()
@@ -82,6 +83,7 @@ def configure(rig, rule_map, *, refresh=False):
     links = []
     keys = set()
     surfaces = {}
+    filters = {}
     for helper in rig.data.bones:
         name = helper.get("shot_rig_dynamic_input")
         if not name:
@@ -91,6 +93,8 @@ def configure(rig, rule_map, *, refresh=False):
         if bone and rule and rule.fk and rule.damped_track:
             key = influence_key(rule)
             if key not in keys:
+                if rule.dynamics_fields and rule.dynamics_field_collection:
+                    filters[key] = rule.dynamics_field_collection
                 _install_factor(rig, key, rule.damped_track_influence,
                                 "Blend between the FK pose and the simulated motion")
                 if rule.dynamics_collision and rule.dynamics_collection:
@@ -100,19 +104,28 @@ def configure(rig, rule_map, *, refresh=False):
                             "Multiply the chain's FK Dynamics influence for this bone only")
             links.append((name, helper.name, bone.parent.name if bone.parent else "",
                           key, rule.dynamics_stiffness,
-                          rule.dynamics_damping, rule.dynamics_gravity))
+                          rule.dynamics_damping, rule.dynamics_gravity, rule.dynamics_fields))
     if not refresh:
         for key in tuple(rig.keys()):
             if key.startswith(INFLUENCE_PREFIX) and key not in keys:
                 common.delete_id_property(rig, key)
     tweak_surfaces = {}
     for source, rule in rule_map.items():
+        if tweak_dynamics.enabled(rule) and rule.tweak_fields and rule.tweak_field_collection:
+            filters[tweak_dynamics.key(rule)] = rule.tweak_field_collection
         if tweak_dynamics.enabled(rule) and rule.tweak_collision and rule.tweak_collection:
             uid = tweak_dynamics.key(rule)
             surfaces[uid] = (rule.tweak_collection, rule.tweak_radius)
             tweak_surfaces[source] = uid
     collision_data = json.dumps(surfaces, sort_keys=True) if surfaces else None
     changed = collision_data != rig.get(collisions.SETTINGS)
+    field_data = json.dumps(filters, sort_keys=True) if filters else None
+    if field_data != rig.get(force_fields.FILTERS):
+        if filters:
+            common.set_id_property(rig, force_fields.FILTERS, field_data, overridable=False)
+        else:
+            common.delete_id_property(rig, force_fields.FILTERS)
+        changed = True
     if changed:
         if surfaces:
             common.set_id_property(rig, collisions.SETTINGS, collision_data, overridable=False)
@@ -134,12 +147,16 @@ def configure(rig, rule_map, *, refresh=False):
     restart(rig)
 
 
-def _spring(head, axis, previous, stiffness, damping, gravity, dt):
+def _spring(head, axis, previous, stiffness, damping, gravity, dt, bias=None, resistance=0.):
     """Integrate a tip with a fixed radius; remove radial velocity after projection."""
     length = axis.length
     frequency = 4. + 26. * stiffness
     # Gravity is relative to bone length so object size does not change the preset.
     acceleration = Vector((0., 0., -gravity * 180. * length))
+    if bias is not None:
+        # An axial force cannot stretch or reverse a fixed-length link.
+        tangent = axis / length
+        acceleration += (bias - tangent * bias.dot(tangent)) * (180. * length)
     goal = axis + acceleration / (frequency * frequency)
     if previous is None:
         direction = goal.normalized() if goal.length > 1e-8 else axis.normalized()
@@ -147,7 +164,7 @@ def _spring(head, axis, previous, stiffness, damping, gravity, dt):
     point, velocity = previous
     steps = max(1, ceil(dt * 120.))
     h = dt / steps
-    drag = exp(-(1. + 2.8 * damping * frequency) * h)
+    drag = exp(-(1. + 2.8 * damping * frequency + resistance) * h)
     for _ in range(steps):
         velocity = (velocity + (head + goal - point) * (frequency * frequency * h)) * drag
         radial = point + velocity * h - head
@@ -167,7 +184,7 @@ def _solve(rig, state, inputs, world, dt, replay=None):
     resolved = {}
     moving = False
     for link, (start, end, influence) in zip(state.links, inputs):
-        name, helper, parent, key, stiffness, damping, gravity = link
+        name, helper, parent, key, stiffness, damping, gravity, response = link
         offset = shifted.get(parent, Vector())
         head = start + offset
         axis = end - start
@@ -182,7 +199,12 @@ def _solve(rig, state, inputs, world, dt, replay=None):
             resolved[name] = replay[name]
         elif influence and axis.length > 1e-7:
             previous = state.particles.get(name)
-            point, velocity, active = _spring(head, axis, previous, stiffness, damping, gravity, dt)
+            bias, resistance = None, 0.
+            if response and state.fields.samples:
+                speed = previous[1] / axis.length if previous else Vector()
+                bias, resistance = state.fields.response(key, head + axis * .5, response, speed)
+            point, velocity, active = _spring(head, axis, previous, stiffness, damping, gravity, dt,
+                                              bias, resistance)
             # Work in armature space for the additive pose constraint.
             rest = inverse @ axis
             swing = rest.rotation_difference(inverse @ (point - head))
@@ -251,10 +273,19 @@ def _evaluate(scene, graph, rig, *, tick=False, timeline=False):
     action_id = action.session_uid if action else 0
     if state is None or state.action != action_id:
         state = Motion([] if is_baked(rig, "FK") else json.loads(rig[CONFIG]), action=action_id)
+        for link in state.links:
+            if len(link) == 7:  # pre-0.68 rigs did not respond to fields
+                link.append(0.)
         if tweak_dynamics.CONFIG in rig and not is_baked(rig, "TWEAK"):
             state.tweaks = tweak_dynamics.Chains(rig)
         if not state.links and not state.tweaks:
             return
+        field_keys = {link[3] for link in state.links if link[-1]}
+        if state.tweaks:
+            field_keys.update(path[0] for path in state.tweaks.paths if path[-1])
+        if field_keys:
+            state.fields = force_fields.FieldWorld(rig, state.links, state.tweaks.driven if state.tweaks else (),
+                                                   field_keys)
         if collisions.SETTINGS in rig:
             state.contacts = collisions.CollisionWorld(
                 rig, state.links, json.loads(rig[collisions.SETTINGS]),
@@ -273,6 +304,10 @@ def _evaluate(scene, graph, rig, *, tick=False, timeline=False):
     if state.contacts and not tick:
         state.contacts.update(graph, rig)
     signature = (inputs, state.contacts.signature) if state.contacts else inputs
+    if state.fields:
+        if not tick:
+            state.fields.update(graph, rig, frame * scene.render.fps_base / scene.render.fps)
+        signature += (state.fields.signature,)
     if state.curves:
         weights = state.curves.fk_weights(pose)
         signature += (state.curves.inputs(pose), tuple(weights.items()))
@@ -311,7 +346,8 @@ def _evaluate(scene, graph, rig, *, tick=False, timeline=False):
             state.curves.clear(rig)
         tweak_result = None
         if state.tweaks:
-            swinging, tweak_result = state.tweaks.solve(graph, rig, min(dt, .2), tweak_replay, state.contacts)
+            swinging, tweak_result = state.tweaks.solve(graph, rig, min(dt, .2), tweak_replay,
+                                                        state.contacts, state.fields)
             moving |= swinging
         if state.curves:
             state.curves.solve(graph, rig, state.contacts, state.links, inputs, weights)
@@ -368,10 +404,15 @@ def shot_rig_dynamics_update(scene, graph):
         return
     pending = {}
     meshes = set()
+    worlds = [(uid, state.fields) for uid, state in _states.items() if state.fields]
+    changed = set()
     for change in graph.updates:
         rig = change.id.original
         if not isinstance(rig, bpy.types.Object):
             continue
+        for uid, fields in worlds:
+            if fields.track(rig):
+                changed.add(uid)
         if rig.type == "MESH":
             meshes.add(rig.session_uid)
         elif rig.type == "ARMATURE" and CONFIG in rig:
@@ -379,8 +420,14 @@ def shot_rig_dynamics_update(scene, graph):
             pending[rig.session_uid] = rig
     # Moving only the collider must wake a resting chain on a paused frame.
     collections_changed = graph.id_type_updated("COLLECTION")
-    if meshes or collections_changed:
+    if collections_changed:
+        for uid, fields in worlds:
+            fields.layer = None
+            changed.add(uid)
+    if meshes or collections_changed or changed:
         for rig in _rigs(graph):
+            if rig.session_uid in changed:
+                pending[rig.session_uid] = rig
             if collisions.SETTINGS not in rig:
                 continue
             state = _states.get(rig.session_uid)
@@ -483,9 +530,9 @@ def bake(context, rig, start, end, system=None):
                     for i, value in enumerate(getattr(control, channel)):
                         samples.setdefault((path, i), []).extend((frame, value))
         label = "Dynamics" if fk and tweak else "Tweak Dynamics" if tweak else "FK Dynamics"
-        output = original.copy() if original else bpy.data.actions.new(f"{rig.name} - {label}")
+        output = original.copy() if original else bpy.data.actions.new(common.baked_action_name(rig.name))
         if original:
-            output.name = f"{original.name} - {label}"
+            output.name = common.baked_action_name(original.name)
         if fk:
             output[FK_BAKED] = True
         if tweak:

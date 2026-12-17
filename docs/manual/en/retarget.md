@@ -12,6 +12,8 @@ If the motion is already on your **RIG**, start with **RIG Controls Bake**. Use 
 | Transfer motion from another skeleton | **TARGET → Auto Retarget → Bake Retarget** |
 | Prepare the first clip or add another | **Prepare Export Rig** or **Add Export Action** |
 
+Hover over **Shot_Retarget** and press **S**. Without a **TARGET**, this switches between **META** in Edit Mode and **RIG** in Pose Mode. With a **TARGET**, it switches **META ↔ TARGET** in Edit Mode and **RIG ↔ TARGET** in Pose Mode. Returning from **TARGET** can assign the selected bone to the active block.
+
 ## Frame range
 
 In **RIG Controls Bake**, set **Start** and **End**. Both frames are included. Click **Now** to fill in the range once or enable **Sync Length** to update it when you switch animations.
@@ -35,7 +37,9 @@ Turn off **Only Selected** and set the frame range. If both systems are active, 
 
 Keep the resulting Action active and click **Tweak & BB** for the same range. The final Action keeps the **FK** keys and adds **Tweak** and **BB** motion including **Tweak Dynamics**. On a rig without **FK**, use this step alone.
 
-**Only Selected** skips dynamics. Select the original Action to restore both live simulations. See [Dynamics and collisions](dynamics.md).
+When baking creates a new Action, its name gets a ` - Baked` suffix. Blender numbers duplicate names. **Info** shows the previous and new names. Select the original Action from before the first bake to resume both simulations.
+
+**Only Selected** skips dynamics. See [Dynamics and collisions](dynamics.md).
 
 ## Transfer motion from another skeleton
 
@@ -48,6 +52,8 @@ Keep the resulting Action active and click **Tweak & BB** for the same range. Th
     Check bone orientation before baking. On **META** in Edit Mode, set the source in **TARGET**, review the pairs in **Orientation Blocks** and use **Normalize Orientation** if the roll needs adjusting. After changing rest bones, run **Generate RIG** and return to the transfer on the **RIG**.
 
 ## Prepare for export
+
+Open **RIG Export** below **RIG Controls Bake**. Set the frame range in the upper section.
 
 **Prepare Export Rig** creates a separate **EXPORT** skeleton with the first clip. To add another animation, select a different Action on the working **RIG**, check **Export Rig** and click **Add Export Action**. A clip with the same name and its corrective shapes are replaced without confirmation.
 

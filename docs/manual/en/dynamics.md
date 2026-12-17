@@ -8,6 +8,36 @@ On **META**, raise **Stiffness** to pull the chain back towards the animated pos
 
 In Pose Mode animate **Influence** between 0 (original pose) and 1 (simulation). A selected **FK** link has a multiplier: 0.8 for the chain × 0.5 for the link gives 40% local influence. The parent still moves.
 
+## Force fields
+
+1. On **META**, set **Force Fields** to 1 under **FK Dynamics** or **Tweak Dynamics**. The default is 0, which ignores fields. If both systems are active, start with one response to avoid doubling the effect.
+2. Click **Regenerate RIG**. Use **Generate RIG** if you just enabled **FK Dynamics** for the first time.
+3. In Object Mode, choose **Shift + A → Force Field → Wind**. Aim the field's local **+Z** across the chain and try **Strength** = 5. Check that the rig's **Influence** is above zero.
+4. Move or rotate the field or adjust **Strength** without regenerating. Keyframe **Strength** for gusts. Enable **Max Distance** under the field's falloff settings to limit its reach.
+
+**Wind** blows along local **+Z**, **Force** pushes or pulls, **Vortex** swirls around the axis and **Turbulence** produces time-varying disturbances. Fields in the current view layer must affect location. Avoid parenting a field to the links it affects.
+
+When **Force Fields** is above zero, **Collection** appears below it. Leave it empty for the whole view layer or choose separate collections for **FK** and **Tweak** in the same block. Subcollections are included. If a collection is renamed or deleted, select it again and run **Regenerate RIG**. The **Collision** collection is independent.
+
+### Additional fields
+
+| Field | How to test |
+|---|---|
+| **Magnetic** | Swing the chain. Moving links deflect perpendicular to their velocity and the local **Z** axis. |
+| **Drag** | Compare oscillation decay at different **Linear** and **Quadratic** settings. No effect at rest. |
+| **Harmonic** | Set the equilibrium distance with **Rest Length** and adjust **Damping**. |
+| **Charge** | Reverse the sign of **Strength**. Links act as unit positive charges. |
+| **Lennard-Jones** | Links repel near the center and attract farther away. Empty display size sets the equilibrium distance. |
+| **Texture** | Assign a texture. Use varying intensity for **Gradient** and color channels for **RGB** or **Curl**. |
+| **Curve Guide** | Use a curve without bevel. Links pull towards and along the nearest segment. |
+| **Fluid Flow** | Select a gas domain with **Adaptive Domain** off. Simulate the gas first. Liquid domains are not supported. Large grids need more time and memory. |
+
+Shot_Rig samples the midpoint of each link, including subdivided **Tweak** segments, and bends it without stretching. This approximates rather than replicates Blender particle physics. **Boid**, surface emission and some native field settings are not supported.
+
+### Return to editing
+
+To bake, turn off **Only Selected** and use the [corresponding system buttons](retarget.md). To revise the motion, select the original Action from before the first bake in the **Action Editor**, replay from the beginning and bake again. Even deleting all keys from a baked Action does not remove its bake flags. Do not delete keys to resume simulation.
+
 ## Hair against shoulders
 
 Enable **Collision** under the relevant dynamics system. Pick a **Collection** of simple shoulder and head meshes and set **Radius** to the clearance in world units. Nested collections and evaluated mesh deformation are considered. Avoid meshes driven by these same dynamic links. Keep the fixed base outside the collider.
