@@ -1673,9 +1673,6 @@ class SHOTRIG_OT_toggle_global_visibility(bpy.types.Operator):
         visible = not _m_collections.rig_visibility_group_is_enabled(rig_obj, self.group, collections)
         if not _m_common.set_id_property(rig_obj, _m_common.BONE_TYPE_VISIBILITY_KEY + self.group, visible):
             return {"CANCELLED"}
-        if self.group == "TWEAK_BB":
-            for kind in _m_common.TWEAK_BB_VISIBILITY_TYPES:
-                _m_common.delete_id_property(rig_obj, _m_common.BONE_TYPE_VISIBILITY_KEY + kind)
         managed = {}
         if self.group == "CONTROLS":
             _m_visibility.update_ik_fk_collection_visibility(rig_obj)

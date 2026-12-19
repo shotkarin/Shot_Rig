@@ -112,7 +112,7 @@ def main():
     module.switch_to_object_mode(bpy.context)
     module.select_active(bpy.context, rig)
     groups = module.rig_visibility_collections(rig.data)
-    assert set(groups) == {"DEF", "TWEAK_BB", "HIDDEN", "CONTROLS"}
+    assert set(groups) == {"DEF", "TWEAK", "BB", "HIDDEN", "CONTROLS"}
     assert all(body_collection not in group for group in groups.values())
     assert all(collection.is_visible for collection in groups["DEF"])
     assert not any(collection.is_visible for collection in groups["HIDDEN"])
@@ -130,18 +130,26 @@ def main():
 
     tweak = rig.data.collections_all["TWEAK-Body"]
     bb = rig.data.collections_all["BB-Body"]
-    assert tweak in groups["TWEAK_BB"] and bb in groups["TWEAK_BB"]
+    assert tweak in groups["TWEAK"] and bb in groups["BB"]
     # A pre-0.53.9 rig can have mixed settings. Preserve them until the first click.
     prefix = module.BONE_TYPE_VISIBILITY_KEY
+    rig[prefix + "TWEAK_BB"] = False
+    module.initialize_rig_collection_visibility(rig)
+    assert not tweak.is_visible and not bb.is_visible
+    toggle("BB")
+    module.initialize_rig_collection_visibility(rig)
+    assert not tweak.is_visible and bb.is_visible
+    del rig[prefix + "TWEAK_BB"]
     rig[prefix + "TWEAK"] = True
     rig[prefix + "BB"] = False
     module.initialize_rig_collection_visibility(rig)
     assert tweak.is_visible and not bb.is_visible
-    toggle("TWEAK_BB")
-    assert all(collection.is_visible for collection in groups["TWEAK_BB"])
-    assert prefix + "TWEAK" not in rig and prefix + "BB" not in rig
-    toggle("TWEAK_BB")
-    assert not any(collection.is_visible for collection in groups["TWEAK_BB"])
+    toggle("BB")
+    assert bb.is_visible and tweak.is_visible
+    toggle("TWEAK")
+    assert bb.is_visible and not tweak.is_visible
+    toggle("BB")
+    assert not any(collection.is_visible for collection in groups["TWEAK"] + groups["BB"])
     assert all(collection.is_visible for collection in groups["DEF"]) and hand_fk.is_visible
     toggle("HIDDEN")
     assert all(collection.is_visible for collection in groups["HIDDEN"])
@@ -157,7 +165,7 @@ def main():
     bpy.ops.object.mode_set(mode="OBJECT")
     rig = module.build_rig_from_meta(bpy.context, meta, rig.name, props.bone_rules, existing_rig=rig)
     groups = module.rig_visibility_collections(rig.data)
-    assert not any(collection.is_visible for collection in groups["TWEAK_BB"])
+    assert not any(collection.is_visible for collection in groups["TWEAK"] + groups["BB"])
     assert all(collection.is_visible for collection in groups["HIDDEN"])
 
     root_collection = rig.data.collections_all["Root"]
@@ -170,9 +178,9 @@ def main():
     bpy.ops.object.mode_set(mode="OBJECT")
     rig_name = rig.name
     bpy.context.preferences.edit.use_global_undo = True
-    bpy.ops.ed.undo_push(message="Before showing Tweak & BB")
-    toggle("TWEAK_BB")
-    bpy.ops.ed.undo_push(message="After showing Tweak & BB")
+    bpy.ops.ed.undo_push(message="Before showing BB")
+    toggle("BB")
+    bpy.ops.ed.undo_push(message="After showing BB")
     assert bpy.ops.ed.undo() == {"FINISHED"}
     module.shot_rig_resume_after_undo()
     assert not bpy.data.objects[rig_name].data.collections_all["BB-Body"].is_visible
@@ -180,7 +188,7 @@ def main():
     assert bpy.ops.ed.redo() == {"FINISHED"}
     module.shot_rig_resume_after_undo()
     assert bpy.data.objects[rig_name].data.collections_all["BB-Body"].is_visible
-    assert bpy.data.objects[rig_name].data.collections_all["TWEAK-Body"].is_visible
+    assert not bpy.data.objects[rig_name].data.collections_all["TWEAK-Body"].is_visible
 
     module.unregister()
     print("COLLECTION_VISIBILITY_TEST_OK")

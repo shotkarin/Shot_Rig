@@ -3,6 +3,8 @@
 
 """Generated RIG controls and the independent UI-only collection tree."""
 
+import json
+
 import bpy
 
 def save_generated_ui_layout(context, props, rig_obj):
@@ -439,6 +441,61 @@ def draw_ik_rotation(layout, rig_obj, rule, index):
                     icon="CHECKBOX_HLT" if enabled else "CHECKBOX_DEHLT",
                     depress=enabled).rule_index = index
 
+_last_controller = None
+
+
+def sync_controller_selection(context, props, rig):
+    """Follow active-bone changes only; a manual header selection must stick."""
+    global _last_controller
+    bone = context.active_pose_bone if context.mode == "POSE" and rig and rig == props.rig_object else None
+    if not bone or bone.id_data != rig or not bone.select:
+        _last_controller = None
+        return
+    token = (context.scene.session_uid, rig.session_uid, bone.as_pointer(), bone.name)
+    if token == _last_controller:
+        return
+    _last_controller = token
+    if bone.name == _m_common.ROOT_BONE_NAME:
+        return
+
+    # Use the generated controller bindings, not the current blend value
+    # or the user-editable names of collections and panel headers.
+    blends = set()
+    for key in rig.keys():
+        if key.startswith("shot_rig_visibility_") and key.endswith("_blend"):
+            prefix = key[:-len("_blend")]
+            if any(bone.name in rig.get(prefix + suffix, "").splitlines()
+                   for suffix in ("_fk_bones", "_ik_bones", "_spl_bones")):
+                blends.add(rig[key])
+    # A fixed Tweak base has no local Influence property. Prefer a moving
+    # joint's own block at a shared endpoint, then an unambiguous base.
+    anchors = set()
+    if bone.name.startswith((_m_common.TWEAK_START_PREFIX, _m_common.TWEAK_END_PREFIX,
+                             _m_common.TWEAK_MERGED_PREFIX)):
+        try:
+            paths = json.loads(rig.get(_m_dynamics.tweak_dynamics.CONFIG, "[]"))
+            anchors = {key for key, path, *_ in paths if path and path[0] == bone.name}
+        except (ValueError, TypeError, KeyError):
+            pass
+    match = None
+    for kind, index, rule in _m_blocks.generated_ui_block_entries(props.bone_rules):
+        if kind == "SYSTEM":
+            tweak_key = _m_dynamics.tweak_dynamics.key(rule)
+            if (_m_visibility.ik_fk_property_key(rule) in blends
+                    or _m_dynamics.influence_key(rule) in bone
+                    or tweak_key in bone):
+                match = (kind, index)
+                break
+            if anchors == {tweak_key}:
+                match = (kind, index)
+        elif kind == "PARENT" and props.meta_object and bone.name == _m_rules.switch_parent_control_bone_name(
+                props.meta_object, rule, rig):
+            match = (kind, index)
+    if match and match != (props.generated_ui_active_block_kind, props.generated_ui_active_rule_index):
+        props.generated_ui_active_block_kind, props.generated_ui_active_rule_index = match
+        _m_blocks.redraw_view3d_areas(context)
+
+
 def draw_generated_rig_visibility(layout, rig_obj):
     groups = _m_collections.rig_visibility_collections(rig_obj.data)
     if not groups:
@@ -449,7 +506,9 @@ def draw_generated_rig_visibility(layout, rig_obj):
     for group, (label, _tooltip) in _m_common.RIG_VISIBILITY_GROUPS.items():
         collections = groups.get(group, ())
         visible = _m_collections.rig_visibility_group_is_enabled(rig_obj, group, collections)
-        row = grid.row(align=True)
+        if group == "TWEAK":
+            detail = grid.row(align=True)
+        row = (detail if group in _m_common.TWEAK_BB_VISIBILITY_TYPES else grid).row(align=True)
         row.enabled = bool(collections)
         row.operator(
             "shot_rig.toggle_global_visibility", text=label,
@@ -668,6 +727,7 @@ from . import operators as _m_operators
 from . import pairing as _m_pairing
 from . import posing as _m_posing
 from . import rig_model as _m_rig_model
+from . import rules as _m_rules
 from . import shapes as _m_shapes
 from . import storage as _m_storage
 from . import visibility as _m_visibility

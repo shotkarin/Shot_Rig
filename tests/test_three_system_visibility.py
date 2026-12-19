@@ -157,6 +157,25 @@ def main():
                     pose_bone.custom_shape_rotation_euler.x
                     - math.pi * 0.5
                 ) < 0.000001
+    module.switch_to_object_mode(bpy.context)
+    module.select_active(bpy.context, rig)
+    module.switch_stored_rig_context(props, meta_obj=meta, rig_obj=rig)
+    bpy.ops.object.mode_set(mode="POSE")
+    for system in ("fk", "ik", "spl"):
+        for prefix, prop in configurations:
+            module.set_factor_id_property(rig, prop, {"fk": 0., "ik": .5, "spl": 1.}[system])
+            module.update_ik_fk_collection_visibility(rig)
+            name = rig[prefix + "_" + system + "_bones"].splitlines()[0]
+            rig.pose.bones[name].select = True
+            rig.data.bones.active = rig.data.bones[name]
+            module.shot_rig_context_sync_timer()
+            index = props.generated_ui_active_rule_index
+            assert index >= 0 and module.ik_fk_property_key(props.bone_rules[index]) == prop, (name,index)
+    rig.data.bones.active = rig.data.bones["Root"]
+    rig.pose.bones["Root"].select = True
+    module.shot_rig_context_sync_timer()
+    assert props.generated_ui_active_rule_index == index
+    bpy.ops.object.mode_set(mode="OBJECT")
     expected = {
         0.0: (True, False, False),
         0.25: (True, True, True),

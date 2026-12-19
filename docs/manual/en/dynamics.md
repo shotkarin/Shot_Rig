@@ -38,7 +38,7 @@ Shot_Rig samples the midpoint of each link, including subdivided **Tweak** segme
 
 ## Hair against shoulders
 
-Enable **Collision** under the relevant dynamics system. Pick a **Collection** of simple shoulder and head meshes and set **Radius** to the clearance in world units. Nested collections and evaluated mesh deformation are considered. Avoid meshes driven by these same dynamic links. Keep the fixed base outside the collider.
+Enable **Collision** under the relevant dynamics system. Pick a **Collection** of simple shoulder and head meshes and set **Radius** to the clearance in world units. Nested collections and evaluated mesh deformation are considered. Another bone on the same armature can animate the collider. With vertex group binding, even an empty group named after a simulation-dependent bone can exclude the entire mesh to prevent feedback. Use a simple proxy weighted only to independent bones such as the head and shoulders. Keep the fixed base outside the collider.
 
 With **Collision** enabled and a collection assigned, **Radius** appears next to the selected link’s influence. It starts at the **META** radius. Adjust it directly on the **RIG**. Enable [Keep RIG Overrides → Constraints](deform.md) to keep edits across rebuilds. On older rigs, run **Regenerate RIG** first.
 

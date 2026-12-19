@@ -73,16 +73,16 @@ visibility = PreviewLayout()
 module.draw_generated_rig_visibility(visibility, rig)
 assert visibility.labels == [{'text': 'Visibility', 'icon': 'HIDE_OFF'}]
 assert visibility.grid == {'row_major': True, 'columns': 2, 'even_columns': True, 'align': True}
-assert visibility.operators == ['shot_rig.toggle_global_visibility'] * 4
+assert visibility.operators == ['shot_rig.toggle_global_visibility'] * 5
 assert [button['text'] for button, _ in visibility.buttons] == [
-    'Control', 'Deform', 'Tweak & BB', 'Hidden',
+    'Control', 'Deform', 'Tweak', 'BB', 'Hidden',
 ]
 assert all(button['icon'] in {'HIDE_OFF', 'HIDE_ON'} for button, _ in visibility.buttons)
 operator = module.SHOTRIG_OT_toggle_global_visibility
 tooltips = [operator.description(bpy.context, SimpleNamespace(group=group))
-            for group in ('CONTROLS', 'DEF', 'TWEAK_BB', 'HIDDEN')]
-assert len(set(tooltips)) == 4 and all('collections' in text for text in tooltips)
-assert 'Tweak and B-Bone' in tooltips[2]
+            for group in ('CONTROLS', 'DEF', 'TWEAK', 'BB', 'HIDDEN')]
+assert len(set(tooltips)) == 5 and all(tooltips)
+assert 'Tweak' in tooltips[2] and 'B-Bone' in tooltips[3]
 assert meta.data.collections_all['Main'].parent.name == 'Body'
 assert meta.data.bones['ChildControl'] in list(meta.data.collections_all['Main'].bones)
 assert meta.data.collections_all.get('Layer 1') is None

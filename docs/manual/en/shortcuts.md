@@ -32,7 +32,7 @@ When renaming, **Enter**, **Tab** or left-click confirm. **Esc** or right-click 
 
 ## Shot_Rig · Generated RIG
 
-In Pose Mode, select a panel block header. **Ctrl+↑/↓** changes order and **Ctrl+←/→** changes nesting. **H** hides or shows the selected group's contents and **Alt+H** affects all groups. **Alt+A** clears the header selection. These layout changes do not reparent bones, reorder **META** or affect **Visibility** layers.
+In Pose Mode, select a controller to mark its system with the selection dot. You can also select a header manually. It stays selected until you pick another controller with a system. Check the dot before moving a block. **Ctrl+↑/↓** changes order and **Ctrl+←/→** changes nesting. **H** hides or shows the selected group's contents and **Alt+H** affects all groups. **Alt+A** clears the header selection. These layout changes do not reparent bones, reorder **META** or affect **Visibility** layers.
 
 ## Shot_Retarget · lists
 

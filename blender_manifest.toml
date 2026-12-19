@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "shot_rig"
-version = "0.69.2"
+version = "0.70.0"
 name = "Shot_Rig"
 tagline = "Rig dynamic bone chains, retarget animation and export FBX"
 maintainer = "shot_karin"

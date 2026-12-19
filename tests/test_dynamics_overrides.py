@@ -67,10 +67,14 @@ joint, tip = path[3], path[-1]
 def panel(name, key, radius):
     bone = rig.pose.bones[name]
     if not any(c.is_visible_effectively for c in bone.bone.collections):
-        assert bpy.ops.shot_rig.toggle_global_visibility(group="TWEAK_BB") == {"FINISHED"}
+        assert bpy.ops.shot_rig.toggle_global_visibility(group="TWEAK") == {"FINISHED"}
     rig.data.bones.active = bone.bone
     bone.select = True
     assert ctx.active_pose_bone == bone, (name, ctx.active_pose_bone, tuple(bone.keys()))
+    props.generated_ui_active_rule_index = -1
+    addon.shot_rig_context_sync_timer()
+    assert props.generated_ui_active_block_kind == "SYSTEM"
+    assert props.generated_ui_active_rule_index == 0
     layout = RecordingLayout()
     ui.draw_generated_ui_tree(layout, ctx, props, rig)
     assert layout.calls.count(("prop", addon.id_property_path(key))) == 2, layout.calls
@@ -90,6 +94,14 @@ def angle():
 
 
 panel(joint, tk, tr)
+rig.data.bones.active = rig.data.bones[path[0]]
+rig.pose.bones[path[0]].select = True
+props.generated_ui_active_rule_index = -1
+addon.shot_rig_context_sync_timer()
+assert props.generated_ui_active_rule_index == 0
+props.generated_ui_active_rule_index = -1
+addon.shot_rig_context_sync_timer()
+assert props.generated_ui_active_rule_index == -1  # manual deselection sticks
 full = angle()
 assert full > .01, full
 for chain, local in ((.8, .5), (1., 0.), (0., 1.), (1., 1.)):

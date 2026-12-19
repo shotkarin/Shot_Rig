@@ -110,6 +110,50 @@ for active in (True, False, True):
     print("Contact", active, x)
     assert x > .075 if active else abs(x) < .001
 
+# Move the collider only through skinning, never by animating the object.
+addon.switch_to_object_mode(ctx)
+addon.select_active(ctx, meta)
+bpy.ops.object.mode_set(mode="EDIT")
+body = data.edit_bones.new("Body")
+body.head, body.tail = (3, 0, 0), (3, 0, 1)
+bpy.ops.object.mode_set(mode="OBJECT")
+body_rule = props.bone_rules.add()
+body_rule.bone_name = "Body"
+body_rule.bone_uid = addon.ensure_unique_bone_uid(meta, data.bones["Body"])
+body_rule.enabled = body_rule.fk = body_rule.deform = True
+body_rule.tweak = False
+rig = generate()
+rule = props.bone_rules[0]
+wall.vertex_groups.new(name="DEF-Body").add([0, 1, 2, 3], 1., "REPLACE")
+skin = wall.modifiers.new("Skin", "ARMATURE")
+other = rig.copy()
+ctx.scene.collection.objects.link(other)
+for owner in (rig, other):
+    skin.object = owner
+    control = owner.pose.bones["FK-Body"]
+    for frame, x in [(1, -.25), (16, .04), (32, -.25)]:
+        control.location.x = x
+        control.keyframe_insert("location", frame=frame)
+    dyn.restart(rig)
+    samples = []
+    for frame in range(1, 33):
+        ctx.scene.frame_set(frame)
+        joint_x = evaluate()["Tweak-Hair.003"].head.x
+        wall_x = wall.evaluated_get(ctx.evaluated_depsgraph_get()).data.vertices[0].co.x
+        samples.append((wall_x, joint_x))
+    print("TWEAK_SKIN", owner.name, samples[0], samples[15], min(j-w for w,j in samples))
+    assert samples[0][0] < -.3 and samples[15][0] > -.07
+    assert abs(samples[0][1]) < .001 and samples[15][1] > .11
+    assert min(j-w for w,j in samples) >= .179
+skin.object = rig
+bpy.data.objects.remove(other, do_unlink=True)
+hair = next(b.name for b in rig.data.bones if b.name.startswith("DEF-Hair"))
+wall.vertex_groups.new(name=hair).add([0], .2, "REPLACE")
+dyn.restart(rig)
+ctx.scene.frame_set(16)
+assert abs(evaluate()["Tweak-Hair.003"].head.x) < .001
+wall.modifiers.remove(skin)
+
 addon.switch_to_object_mode(ctx)
 addon.select_active(ctx, meta)
 layout = RecordingLayout()

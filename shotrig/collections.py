@@ -53,7 +53,7 @@ def rig_collection_visibility_group(collection):
     if kind in _m_common.CONTROL_VISIBILITY_TYPES:
         return "CONTROLS"
     if kind in _m_common.TWEAK_BB_VISIBILITY_TYPES:
-        return "TWEAK_BB"
+        return kind
     return "DEF" if kind == "DEF" else ""
 
 def rig_visibility_collections(armature_data):
@@ -120,11 +120,9 @@ def initialize_rig_collection_visibility(rig_obj):
         group = rig_collection_visibility_group(collection)
         is_visible = rig_obj.get(_m_common.BONE_TYPE_VISIBILITY_KEY + group)
         if is_visible is None:
-            if group == "TWEAK_BB":
-                # Preserve older rigs' separate settings until the user first
-                # toggles the combined layer, including mixed visibility.
-                legacy_kind = collection.name.split("-", 1)[0].upper()
-                is_visible = rig_obj.get(_m_common.BONE_TYPE_VISIBILITY_KEY + legacy_kind, True)
+            if group in _m_common.TWEAK_BB_VISIBILITY_TYPES:
+                # The combined flag remains a fallback until each layer is edited.
+                is_visible = rig_obj.get(_m_common.BONE_TYPE_VISIBILITY_KEY + "TWEAK_BB", True)
             else:
                 is_visible = group != "HIDDEN"
         set_bone_collection_visible(collection, is_visible)
@@ -133,7 +131,7 @@ def initialize_rig_collection_visibility(rig_obj):
 
 def reset_generated_visibility(rig_obj):
     """Defaults for a full build, without changing custom collection membership."""
-    for kind in _m_common.RETIRED_VISIBILITY_TYPES | _m_common.TWEAK_BB_VISIBILITY_TYPES:
+    for kind in _m_common.RETIRED_VISIBILITY_TYPES | {"TWEAK_BB"}:
         _m_common.delete_id_property(rig_obj, _m_common.BONE_TYPE_VISIBILITY_KEY + kind)
     for group in _m_common.RIG_VISIBILITY_GROUPS:
         _m_common.set_id_property(rig_obj, _m_common.BONE_TYPE_VISIBILITY_KEY + group, group == "CONTROLS")

@@ -70,7 +70,7 @@ def main():
         (blocks.SHOTRIG_OT_collection_block, "action", ("ADD", "TOGGLE", "TOGGLE_ALL", "ASSIGN", "DELETE", "DISSOLVE")),
         (blocks.SHOTRIG_OT_block_menu_action, "action", ("FIRST", "LAST", "DISSOLVE", "THEME01")),
         (operators.SHOTRIG_OT_generate, "reuse_ik_angles", (False, True)),
-        (operators.SHOTRIG_OT_toggle_global_visibility, "group", ("CONTROLS", "DEF", "TWEAK_BB", "HIDDEN")),
+        (operators.SHOTRIG_OT_toggle_global_visibility, "group", ("CONTROLS", "DEF", "TWEAK", "BB", "HIDDEN")),
         (posing.SHOTRIG_OT_set_chain_system, "system", ("FK", "IK", "SPL")),
     )
     for cls, prop, values in dynamic_cases:

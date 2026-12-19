@@ -119,7 +119,7 @@ def test_group(addon):
 
         collections = {c.name: (c.is_visible, c.is_solo) for c in rig.data.collections_all}
         for col in rig.data.collections_all:
-            if addon.rig_collection_visibility_group(col) == "TWEAK_BB":
+            if addon.rig_collection_visibility_group(col) in {"TWEAK", "BB"}:
                 col.is_visible = False
                 collections[col.name] = (False, col.is_solo)
         assert_panel(addon, rig, ["FK", "Tweak & BB"])

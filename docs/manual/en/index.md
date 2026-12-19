@@ -1,6 +1,6 @@
 # Getting started with Shot_Rig
 
-**Shot_Rig 0.69.2 · Blender 5.2.0+**
+**Shot_Rig 0.70.0 · Blender 5.2.0+**
 
 Shot_Rig creates controls for an existing Blender armature. Choose **FK**, **IK**, **Spline IK** or **Tweak** for each chain, add dynamics and export multiple clips on one skeleton.
 
@@ -26,7 +26,7 @@ Open **Edit → Preferences → Get Extensions**. If **Shot_Rig** is not listed,
 1. Save a copy of the scene. Select a standalone armature in Object Mode and click **New**. The original becomes **META**. Its placement and external parent are retained.
 2. On **META** in Edit Mode, make a chain of two bones with a slight bend at the joint. Select only the first bone.
 3. Press **+** beside **Bone Blocks**. Enable **Deform**, **FK** and **IK**. The child inherits the block.
-4. Click **Generate RIG**. On the **RIG** in Pose Mode, rotate the first **FK** control. Click the magnet under **IK**, then move the **IK** target. The bend should follow the pole.
+4. Click **Generate RIG**. On the **RIG** in Pose Mode, rotate the first **FK** control. Click the magnet under **IK**, then move the **IK** target. The bend should follow the pole. In **Generated RIG**, the dot beside the name identifies the active controller’s system.
 5. Check **Info**. If the chain is straight, bend it slightly on **META** and generate again.
 
 !!! warning "Before rebuilding"

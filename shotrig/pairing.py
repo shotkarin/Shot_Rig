@@ -586,6 +586,7 @@ def shot_rig_context_sync_timer():
         _m_blocks.redraw_view3d_areas(context)
 
     active = get_context_armature(context)
+    _m_generated_ui.sync_controller_selection(context, props, active)
     if report_missing_pair_member(context, props, active):
         _m_blocks.redraw_view3d_areas(context)
     if context.mode == "POSE" and _m_storage.rig_has_runtime_rules(active):
@@ -1138,6 +1139,7 @@ def remembered_meta_work_mode(meta_obj):
 
 # Runtime dependencies are imported after definitions to break import cycles.
 from . import blocks as _m_blocks
+from . import generated_ui as _m_generated_ui
 from . import collections as _m_collections
 from . import common as _m_common
 from . import mechanics as _m_mechanics

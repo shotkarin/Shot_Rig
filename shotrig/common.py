@@ -11,7 +11,7 @@ import zlib
 bl_info = {
     "name": "Shot_Rig",
     "author": "shot_karin",
-    "version": (0, 69, 2),
+    "version": (0, 70, 0),
     "blender": (5, 2, 0),
     "location": "View3D > Sidebar > Shot_Rig",
     "description": (
@@ -68,7 +68,8 @@ IK_STRETCH_TIP = f"Allow the IK chain to stretch to the target. {EXPORT_DEFORMAT
 RIG_VISIBILITY_GROUPS = {
     "CONTROLS": ("Control", "Show or hide Root and control collections without switching the active chain system"),
     "DEF": ("Deform", "Show or hide DEF collections without changing mesh deformation"),
-    "TWEAK_BB": ("Tweak & BB", "Show or hide Tweak and B-Bone handle collections together"),
+    "TWEAK": ("Tweak", "Show or hide Tweak controls"),
+    "BB": ("BB", "Show or hide B-Bone handles"),
     "HIDDEN": ("Hidden", "Show or hide ORG, MCH and generated hidden collections"),
 }
 
