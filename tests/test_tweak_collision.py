@@ -46,7 +46,8 @@ def evaluate():
 
 def size():
     root = rig.pose.bones["Root"]
-    return root.bone.length * root.custom_shape_scale_xyz.x
+    xs = [v.co.x for v in root.custom_shape.data.vertices]
+    return (max(xs) - min(xs)) * root.bone.length * root.custom_shape_scale_xyz.x
 
 
 rig = generate()

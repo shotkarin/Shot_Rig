@@ -174,8 +174,13 @@ def resize_root_shape(rig_obj, source_obj):
     # reference width instead of using the length of its longest segment.
     size = max(width, depth, height / 6.) * _m_common.ROOT_BONE_LENGTH_FACTOR
     unit = root.bone.length if root.use_custom_shape_bone_size else 1.
-    if size > 1e-6 and unit > 1e-6:
-        root.custom_shape_scale_xyz = (size / unit,) * 3
+    # Blender draws the widget's local geometry, not a unit-width outline.
+    shape = root.custom_shape
+    if shape.type != "MESH" or not shape.data.vertices:
+        return
+    span = max(max(axis) - min(axis) for axis in zip(*(v.co.xy for v in shape.data.vertices)))
+    if size > 1e-6 and unit > 1e-6 and span > 1e-6:
+        root.custom_shape_scale_xyz = (size / (unit * span),) * 3
 
 
 def apply_root_shape(rig_obj, source_obj=None):
