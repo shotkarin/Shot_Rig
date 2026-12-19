@@ -49,7 +49,10 @@ def verify():
             page.feed(path.read_text(encoding="utf-8"))
             assert page.lang == lang, path
             assert [(path.parent / s).resolve() for s in page.switches] == [other], path
-            for topic in ("retarget", "transfer", "bake", "bake-dynamics", "rig-export"):
+            for topic in (
+                "blocks", "parameters", "shortcuts",
+                "retarget", "transfer", "bake", "bake-dynamics", "rig-export",
+            ):
                 assert topic + ".html" in page.menu, (path, topic)
                 if stem == topic:
                     assert len(page.subsections) >= 2 and set(page.subsections) <= set(page.links), path

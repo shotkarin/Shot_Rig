@@ -12,12 +12,6 @@ Give a tail follow-through with **FK Dynamics**, or use **Tweak Dynamics** to ma
 
 Choose which meshes the chain can collide with and which force fields affect it. For example, put wind for hair and wind for clothing in different collections. The field filter is independent of the collision collection. [Set up a dynamic chain](https://shotkarin.github.io/Shot_Rig/dynamics.html)
 
-## What’s new in 0.69.2
-
-- **Visibility → Control** now shows and hides **Root**, including on Tweak-only rigs.
-- Select a moving **Tweak** point or an **FK** bone to adjust its **Influence** and collision **Radius**. On existing rigs, run **Regenerate RIG** to install the new controls.
-- **Keep RIG Overrides → Constraints** retains the system name, chain and link influence and edited radii across both rebuild paths. Enable it **before** refreshing a rig with manual settings.
-
 ## What can I do with Shot_Rig?
 
 | Task | Where to start |

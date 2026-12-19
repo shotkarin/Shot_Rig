@@ -14,11 +14,31 @@ body { background-image:none; line-height:1.68; }
 /* Reserve the active marker and keep subsection metrics stable on scroll. */
 .bs-sidebar .nav > li > a {border-right:1px solid transparent}
 .bs-sidebar .nav .nav > li > a:is(.active,:hover,:focus) {font-weight:normal}
-div[role="main"] video {max-width:100%;height:auto}
+div[role="main"] :is(video,.block-icons) {max-width:100%;height:auto}
+/* Use the same Blender strip for the overview and full-size icons in the key. */
+.bb-icon {
+  display:inline-block;vertical-align:middle;width:34px;height:34px;
+  margin-right:.35rem;border-radius:5px;
+  background:url(img/block-icons.png) var(--icon-x) -5px no-repeat;
+}
+.bb-enable {--icon-x:-12px}
+.bb-fold {--icon-x:-92px}
+.bb-folder {--icon-x:-172px}
+.bb-bone {--icon-x:-253px}
+.bb-mirror {--icon-x:-353px}
+.bb-shapes {--icon-x:-433px}
+.bb-constraints {--icon-x:-513px}
+.bb-relations {--icon-x:-593px}
+.bb-weights {--icon-x:-673px}
+@media(max-width:600px){
+  .bb-icon {display:block;margin-bottom:.3rem}
+}
 @media(min-width:992px){
   #navbar-collapse > .navbar-nav {align-items:center;flex-wrap:nowrap;white-space:nowrap}
 }
 @media(min-width:992px) and (max-width:1199.98px){
+  .navbar > .container {max-width:100%}
+  .navbar .nav-link:not(.retarget-title) {font-size:.875rem}
   .navbar-expand-lg {--bs-navbar-nav-link-padding-x:.25rem}
 }
 @media(max-width:991.98px){
@@ -39,4 +59,16 @@ h2 {font-size:1.55rem;margin:2.2rem 0 1rem}
 .admonition.warning {background:#342d25;border-color:#ffc376}
 .admonition p:last-child {margin-bottom:0}
 .admonition-title {font-weight:700}
+.admonition.video {
+  display:grid;grid-template-columns:auto 1fr;align-content:center;
+  column-gap:1rem;min-height:8rem;margin:2.4rem 0 1.5rem;padding:1.25rem;
+  background:#1b242c;border:1px dashed #506675;border-radius:.6rem;
+  color:#b9c9d6;
+}
+.admonition.video::before {
+  content:"";grid-row:span 2;align-self:center;width:2.4rem;height:1.75rem;
+  border:solid #78e1c4;border-width:2px 6px;border-radius:4px;
+  background:linear-gradient(#78e1c4,#78e1c4) center / 100% 2px no-repeat;
+}
+.admonition.video .admonition-title {margin:0;color:#e3edf6}
 @media(max-width:600px){.table td,.table th {padding:.4rem;overflow-wrap:anywhere}.table {font-size:.88rem}}

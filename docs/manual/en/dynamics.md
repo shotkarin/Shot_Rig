@@ -43,3 +43,6 @@ Enable **Collision** under the relevant dynamics system. Pick a **Collection** o
 With **Collision** enabled and a collection assigned, **Radius** appears next to the selected link’s influence. It starts at the **META** radius. Adjust it directly on the **RIG**. Enable [Keep RIG Overrides → Constraints](deform.md) to keep edits across rebuilds. On older rigs, run **Regenerate RIG** first.
 
 Replay from the start. Contact is tested on links, not every hair vertex; fast motion may skip a collision. For out-of-order rendering, turn off **Only Selected** in [Shot_Retarget](bake-dynamics.md) and bake each active system: **FK** for **FK Dynamics**, **Tweak & BB** for **Tweak Dynamics**.
+
+!!! video "Dynamics and mesh collisions"
+    A video tutorial will be added here.

@@ -1,0 +1,74 @@
+# Bone Block settings
+
+On **META**, open **Shot_Rig → Bone Blocks** and click a bone row, not a collection. If a field is missing, check what enables it below. [How descendants inherit settings](blocks.md)
+
+## Deformation and subdivision
+
+| Setting | How to use it |
+| --- | --- |
+| **Deform** | Creates **DEF** bones to deform the mesh using vertex weights. A new block starts with the **META** bone's deform setting. Turning it off hides the subdivision settings. Turning it back on restores the previous segment and cut counts. |
+| **BB-Segments** · 1–64 | Bending segments *inside* each deform bone. At 1 the bone is straight. Above 1 you get **BB** handles and **Automatic BB Angle**. Increase this for smoother bending without adding **DEF** bones. |
+| **Automatic BB Angle** | Guides handle rotation as the chain moves. This can smooth a joint where endpoints coincide. It does not bridge a gap between bones. To set tangents manually, turn it off and rotate the **BB** handles. |
+| **Subdivide Bones** · 0–64 | Cuts per source bone. Three cuts produce four **ORG** and **DEF** segments per bone. **FK** and **IK** do not gain controls for each cut. **Spline IK** follows all segments and **Tweak** provides intermediate adjustment points. |
+| **Weights** under **Subdivide Bones** | Appears when there are cuts. Raising the count from 0 turns it on automatically. Distributes the original weight across **DEF** segments while respecting locked groups. If you turn it off manually, changing 2 → 3 does not turn it back on. |
+
+!!! tip "When do I need both settings?"
+    For a smooth bend in one bone, increase **BB-Segments**. To move the middle by hand, add cuts and enable **Tweak**. For example, **Subdivide Bones** = 2 and **BB-Segments** = 4 produce three **DEF** bones with four bending segments each, not twelve bones.
+
+## Relations and direction
+
+**Relations** sets one mode at the start of the block. The initial mode is **Switch Parent**. Descendants do not get a separate copy of the mode.
+
+- **Hide Children** hides descendant controls. **Only Children** hides the block bone's controls. With **Deform** on, enable **Keep Deform Bones** if the hidden part still needs to deform the mesh.
+- **Remove Parent** unparents generated bones at the start of the block except **DEF**. **Switch Parent** lets you change parent space during animation. [Setting Parent-1, Parent-2 and Add Parent](relations.md)
+- **Switch Direction** is independent of **Relations**. Reverses **ORG**, **CTRL**, **FK** and **IK** controls without reversing the **DEF** hierarchy.
+
+## Control systems
+
+| Setting | When to use it |
+| --- | --- |
+| **Tweak** | Fine adjustments on top of the main pose. Works without **FK**. Both **Tweak** and **Deform** are required for **Tweak Dynamics**. |
+| **Simple Control** | An independent **CTRL**. Turn off **FK**, **IK** and **Spline IK** first. Those three systems are unavailable while **Simple Control** is on. |
+| **FK** | Forward kinematics: rotate links from base to tip. Enables **FK Dynamics** settings. |
+| **IK** | Inverse kinematics: move the target and use the pole to guide the bend. A multi-bone chain cannot be perfectly straight. Give it a slight bend on **META** before generation. |
+| **Spline IK** | Shape the chain along a curve. **No Middle** (0) leaves two end controls named with the **SPL** prefix. **Middle Controls** sets the number of additional controls between them. |
+
+You can combine **FK**, **IK** and **Spline IK** in one block and [switch on RIG](controls.md). **IK** and **FK Dynamics** require an unbranched chain. If the last common bone has multiple children, start a separate block on each branch.
+
+## Dynamics and collisions
+
+**FK Dynamics** adds inertia to **FK** rotations. Use **Generate RIG** to add or remove this mechanism. **Tweak Dynamics** moves **Tweak** points around a fixed base, including points created by subdivision. If those points already exist, **Regenerate RIG** is sufficient. The two systems have separate settings.
+
+| Setting on META | Effect |
+| --- | --- |
+| **Stiffness** | Higher values pull the links back toward the animated pose more strongly. |
+| **Damping** | Higher values stop oscillations sooner after motion stops. |
+| **Gravity** | Pulls the chain down along world −Z regardless of rig orientation. |
+| **Force Fields** | Response to supported fields. At 0 fields are ignored. Above 0, leave **Collection** empty for the entire view layer or restrict fields to a collection and its children. |
+| **Collision** | Enables collisions. This **Collection** must contain meshes, directly or in nested collections. Avoid meshes deformed by those same links. |
+| **Radius** | Clearance from the mesh surface in world units. This is the initial value for each link, not the widget size. |
+
+On **RIG**, **Influence** blends the animated pose with the simulation result. It does not set stiffness. Select a moving link to adjust its multiplier and, with collisions configured, its own **Radius**. [Force fields, radii and simulation limits](dynamics.md)
+
+## Preserving manual edits
+
+**Keep RIG Overrides** is off by default. When you enable it on a new block, all four categories are checked. Uncheck the ones you want to refresh from **META** on the next rebuild.
+
+- **Constraints** — constraints, the system name in **Generated RIG**, chain and link **Influence** and individual collision radii.
+- **Bone Shapes** — display settings and bone collection assignments, including hidden collections.
+- **Relations** — a compatible **CTRL** or **MCH** parent manually assigned to an **IK** target.
+- **Weights** — weights painted on **RIG** when **DEF** groups match. This protects the result, not the subdivision algorithm.
+
+Back up the scene and turn off **Weights** protection before changing the subdivision layout. [When to use Generate or Regenerate](deform.md)
+
+## Bone Shapes
+
+Expand **Bone Shapes**. This edits the appearance, unlike the override checkbox of the same name. Only applicable rows appear: **FK**, **IK**, **SPL**, **Tweak**, **BB**, **CTRL**.
+
+1. Choose a widget object **Collection**. With **None**, no custom shapes are assigned and the rows are hidden.
+2. Select an object for the control type. **None** in a row disables just that shape. Color remains available, but **Scale** does not.
+3. Choose a palette. **Custom** exposes **Regular**, **Select** and **Active** colors.
+4. **Scale** changes widget size uniformly, not bone length. To edit multiple blocks, [hold Alt while editing](shortcuts.md).
+
+!!! video "Configuring a chain on META"
+    A video tutorial will be added here.

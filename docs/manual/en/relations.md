@@ -11,6 +11,10 @@ Use **Relations** on the block bone. Its mode is not inherited by each child. On
 
 When hiding controls, enable **Deform** on the block and **Keep Deform Bones** under **Relations** if that portion must still deform the mesh.
 
+## Why can't I select a parent?
+
+**Parent-1** is read-only when the **META** bone already has a parent. **Parent-2** is always **Root**. Fill every additional field or remove empty ones. Do not select the block bone itself, repeat a parent or pick a bone that has no generated **ORG**. Check whether its collection is disabled.
+
 ## Example: an eye target
 
 1. Set the block to **Simple Control** and enable **Switch Parent**.
@@ -19,3 +23,6 @@ When hiding controls, enable **Deform** on the block and **Keep Deform Bones** u
 4. **Generate**. On **RIG** use Head to follow the head or **Root** to follow the whole character. The slider blends adjacent spaces. Use the magnet to preserve the visible pose on a switch.
 
 **Switch Direction** reverses generated control direction, not skin hierarchy. Meeting endpoints can share a parent control, as at a reversed pelvis and spine. Separate parentless branches alone do not require a shared control.
+
+!!! video "Switching parents without a jump"
+    A video tutorial will be added here.

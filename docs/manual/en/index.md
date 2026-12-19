@@ -9,12 +9,6 @@ Press **N** in the 3D Viewport to open the sidebar. Use **Shot_Rig** to build th
 !!! tip "Already have animation?"
     [Open the Shot_Retarget guide](retarget.md) to convert motion between **FK** and **IK**, transfer it from another skeleton, bake dynamics or prepare clips for export. If the motion is already on your **RIG**, you don't need a second skeleton.
 
-## Dynamic chains
-
-Use **FK Dynamics** to let a tail swing after a character stops. For a strand of hair, start with a single bone, set **Subdivide Bones** and enable **Tweak Dynamics**. The intermediate joints can move even without **FK**.
-
-No preliminary bake is needed. Start playback, adjust **Influence** on **RIG** and check how the chain moves around a deforming mesh. [Set up dynamics, fields and collisions](dynamics.md)
-
 ## Which object should I use?
 
 | Object | Where to work |
@@ -40,4 +34,7 @@ Open **Edit → Preferences → Get Extensions**. If **Shot_Rig** is not listed,
 
 ## Next steps
 
-[Organize blocks](blocks.md) · [Controls and snapping](controls.md) · [Shot_Retarget](retarget.md) · [Export FBX](export.md) · [Troubleshooting](help.md)
+[Bone Blocks](blocks.md) · [Block settings](parameters.md) · [Shortcuts](shortcuts.md) · [Controls and snapping](controls.md) · [Shot_Retarget](retarget.md) · [Export FBX](export.md) · [Troubleshooting](help.md)
+
+!!! video "Building a first two-bone rig"
+    A video tutorial will be added here.

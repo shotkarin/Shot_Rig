@@ -11,3 +11,6 @@ Set **Start** and **End** in [RIG Controls Bake](bake.md) or click **Now**. Expo
 **Prepare Export Rig** creates a separate **EXPORT** skeleton with the first clip. To add another animation, select a different Action on the working **RIG**, check **Export Rig** and click **Add Export Action**. A clip with the same name and its corrective shapes are replaced without confirmation.
 
 [Multiple animations on one skeleton](clips.md) · [FBX export and import](export.md)
+
+!!! video "Preparing the export skeleton"
+    A video tutorial will be added here.

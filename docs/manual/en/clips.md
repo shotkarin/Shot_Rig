@@ -21,3 +21,6 @@ The range includes the active Action slot and enabled NLA strips, accounting for
 Select the prepared **EXPORT** skeleton and choose **File → Export → Shot_Rig (.fbx)**. Enable **All Export Actions** and **Include Meshes**. To export only the active clip, turn off **All Export Actions**. The bake panel’s **Only Selected** option does not limit export.
 
 Corrective Shape Key names identify the mesh and clip. If a new clip requires additional shapes, export the model again with **Include Meshes** enabled. An animation-only file cannot transfer those shapes.
+
+!!! video "Multiple clips on one skeleton"
+    A video tutorial will be added here.

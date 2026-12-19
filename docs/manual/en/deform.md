@@ -11,6 +11,8 @@
 | **Weights** below Subdivide | Distributes the source weights across **DEF** segments. Locked groups are protected. |
 | **Tweak** | Adds local adjustment points. Move one to reshape a joint; rotate **BB** handles for tangent control. **Tweak** can also serve as a non-deforming connector. |
 
+Location is locked on **BBSH** (start) and **BBEH** (end) handles. Move **Tweak** to reposition the joint itself. If adjacent bones share a **Tweak** point, moving it affects both sides of the joint.
+
 ## Generate or Regenerate?
 
 **Generate RIG** rebuilds structure, resets pose and shows Control. It picks the first available system in **FK** → **IK** → **SPL** order, Parent-1 and no **IK Stretch** or **IK Rotation**. Use it after changing hierarchy, subdivision or control systems.
@@ -27,3 +29,6 @@ Enable the master checkbox on **META**, then keep only the categories you need. 
 - **Weights** preserves existing **RIG** paint for matching **DEF** groups. Before changing the subdivision layout, back up the paint and turn protection off.
 
 When switching between **META** and **RIG**, the temporary aggregate group lets you paint the total. Unchanged vertices retain their segment weights. Edited totals reuse the existing proportions where possible.
+
+!!! video "Subdivision and preserving weights"
+    A video tutorial will be added here.

@@ -20,3 +20,6 @@ The [magnet in Shot_Rig](controls.md) matches controls to a pose on one frame. T
 **CTRL** and **Tweak & BB** key the corresponding groups in the current Action (or a copy when recording dynamics) without switching systems. Here **Only Selected** limits the bake to individual controls rather than whole chains.
 
 If dynamics are enabled, check the [FK and Tweak bake order](bake-dynamics.md).
+
+!!! video "Baking motion to another control system"
+    A video tutorial will be added here.

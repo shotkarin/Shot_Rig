@@ -13,3 +13,6 @@ Keep the resulting Action active and click **Tweak & BB** for the same range. Th
 When baking creates a new Action, its name gets a ` - Baked` suffix. Blender numbers duplicate names. **Info** shows the previous and new names. Select the original Action from before the first bake to resume both simulations.
 
 Deleting keys from a baked Action does not resume simulation. After switching back to the original Action, play from the start.
+
+!!! video "Baking FK and Tweak in sequence"
+    A video tutorial will be added here.

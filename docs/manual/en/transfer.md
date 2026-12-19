@@ -13,3 +13,6 @@
 ## Bone orientation
 
 Check bone orientation before baking. On **META** in Edit Mode, set the source in **TARGET**, review the pairs in **Orientation Blocks** and use **Normalize Orientation** if the roll needs adjusting. After changing rest bones, run **Generate RIG** and return to the transfer on the **RIG**.
+
+!!! video "Mapping bones and transferring motion"
+    A video tutorial will be added here.

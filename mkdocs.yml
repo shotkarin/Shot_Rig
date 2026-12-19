@@ -35,6 +35,7 @@ nav:
   - Start: index.md
   - Rigging:
       - blocks.md
+      - parameters.md
       - deform.md
       - relations.md
   - Animation:
@@ -49,7 +50,9 @@ nav:
   - Delivery:
       - export.md
       - clips.md
-  - Help: help.md
+  - Help:
+      - shortcuts.md
+      - help.md
 extra_css: [guide.css]
 markdown_extensions:
   - admonition

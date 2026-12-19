@@ -19,3 +19,6 @@ If you prepare a rig first, choose correction **before** preparing it. Compare t
 ## Import check
 
 In Object Mode choose **File → Import → Shot_Rig (.fbx)**. The importer keeps parents, turns off **Connected** on the imported skeleton and uses zero animation offset. Compare the first frame, extreme poses and contacts. Check morph import separately in your destination software.
+
+!!! video "Exporting and checking an FBX"
+    A video tutorial will be added here.
