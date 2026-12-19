@@ -463,6 +463,12 @@ def main():
         direction="UP",
     ) == {"FINISHED"}
     member_indices = [index for _kind, index, _rule in groups["Arms"]]
+    for hidden in (True, False):
+        assert bpy.ops.shot_rig.toggle_generated_ui_block(
+            rule_index=member_indices[0], block_kind="SYSTEM") == {"FINISHED"}
+        assert props.bone_rules[member_indices[0]].generated_ui_hidden == hidden
+        assert not props.bone_rules[member_indices[1]].generated_ui_hidden
+        assert not props.bone_rules[representative_index].generated_ui_group_hidden
     assert bpy.ops.shot_rig.move_generated_ui_block(
         rule_index=member_indices[1],
         block_kind="SYSTEM",

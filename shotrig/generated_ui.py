@@ -519,8 +519,6 @@ def draw_generated_rig_visibility(layout, rig_obj):
 def draw_generated_ui_tree(layout, context, props, rig_obj):
     entries = _m_blocks.generated_ui_block_entries(props.bone_rules)
     nodes = generated_ui_tree(props.bone_rules, entries)
-    collection_names = {rule.collection_uid: rule.generated_ui_built_collection_title or rule.collection_title
-                        for rule in props.bone_rules if rule.is_collection_block}
     active_key = _m_blocks.resolved_generated_ui_active_block(props, entries, nodes)
     area = layout.row(align=False)
     content, toolbar = area.column(align=True), area.column(align=True)
@@ -541,7 +539,7 @@ def draw_generated_ui_tree(layout, context, props, rig_obj):
         node = nodes[key]
         kind, index, rule = node["entry"]
         if kind != "GROUP":
-            draw_generated_ui_leaf(destination, context, props, rig_obj, node["entry"], active_key, collection_names)
+            draw_generated_ui_leaf(destination, context, props, rig_obj, node["entry"], active_key)
             return
         box = destination.box()
         row = box.row(align=True)
@@ -555,7 +553,7 @@ def draw_generated_ui_tree(layout, context, props, rig_obj):
         collapse = row.operator("shot_rig.toggle_generated_ui_block", text="", emboss=False,
                                 icon="TRIA_RIGHT" if rule.generated_ui_group_hidden else "TRIA_DOWN")
         collapse.rule_index, collapse.block_kind = index, kind
-        name = (generated_ui_bone_collection_name(rule, collection_names)
+        name = ((rule.generated_ui_built_collection_title or rule.collection_title)
                 if rule.is_collection_block else rule.collection_group)
         collection = _m_visibility.find_bone_collection(rig_obj.data, name)
         visible = collection is None or _m_collections.bone_collection_is_visible(collection)
@@ -574,13 +572,7 @@ def draw_generated_ui_tree(layout, context, props, rig_obj):
                       key=lambda key: generated_ui_sort_key(nodes[key])):
         draw_node(key, content)
 
-def generated_ui_bone_collection_name(rule, collection_names):
-    """The visibility control addresses the built collection, not its UI alias."""
-    if rule.is_collection_block:
-        return rule.generated_ui_built_collection_title or rule.collection_title
-    return collection_names.get(rule.parent_collection_uid) or _m_rig_model.rule_collection_group_value(rule, "subcollection_group")
-
-def draw_generated_ui_leaf(layout, context, props, panel_rig, entry, active_key, collection_names):
+def draw_generated_ui_leaf(layout, context, props, panel_rig, entry, active_key):
     block_kind, index, rule = entry
     active_ui_block_kind, active_ui_rule_index = active_key
     is_selected = index == active_ui_rule_index and block_kind == active_ui_block_kind
@@ -637,19 +629,12 @@ def draw_generated_ui_leaf(layout, context, props, panel_rig, entry, active_key,
     select_ui_block = system_header.operator('shot_rig.select_generated_ui_block', text='', icon='RADIOBUT_ON' if is_selected else 'RADIOBUT_OFF', depress=is_selected)
     select_ui_block.rule_index = index
     select_ui_block.block_kind = 'SYSTEM'
-    system_collection_name = generated_ui_bone_collection_name(rule, collection_names)
-    system_collection = _m_visibility.find_bone_collection(panel_rig.data, system_collection_name)
-    if system_collection is not None:
-        system_visible = _m_collections.bone_collection_is_visible(system_collection)
-        system_ui_hidden = not system_visible
-        toggle_ui = system_header.operator('shot_rig.toggle_local_collection', text='', icon='HIDE_OFF' if system_visible else 'HIDE_ON', depress=system_visible)
-        toggle_ui.collection_name = system_collection_name
-        toggle_ui.visible = not system_visible
-    else:
-        system_ui_hidden = rule.generated_ui_hidden
-        toggle_ui = system_header.operator('shot_rig.toggle_generated_ui_block', text='', icon='HIDE_ON' if system_ui_hidden else 'HIDE_OFF', depress=system_ui_hidden)
-        toggle_ui.rule_index = index
-        toggle_ui.block_kind = 'SYSTEM'
+    # A system can share its parent collection with other systems.
+    # Only the group eye owns collection visibility.
+    system_ui_hidden = rule.generated_ui_hidden
+    toggle_ui = system_header.operator('shot_rig.toggle_generated_ui_block', text='', icon='HIDE_ON' if system_ui_hidden else 'HIDE_OFF', depress=system_ui_hidden)
+    toggle_ui.rule_index = index
+    toggle_ui.block_kind = 'SYSTEM'
     system_header.prop(rule, 'rig_chain_name', text='', **_m_shapes.block_icon(rule, "CONSTRAINT_BONE"))
     if system_ui_hidden:
         return
@@ -726,7 +711,6 @@ from . import dynamics as _m_dynamics
 from . import operators as _m_operators
 from . import pairing as _m_pairing
 from . import posing as _m_posing
-from . import rig_model as _m_rig_model
 from . import rules as _m_rules
 from . import shapes as _m_shapes
 from . import storage as _m_storage

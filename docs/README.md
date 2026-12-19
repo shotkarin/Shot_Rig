@@ -1,4 +1,4 @@
-# Shot_Rig 0.70.2
+# Shot_Rig 0.70.3
 
 **Blender 5.2.0 or later.** Tested in Blender 5.3.1.
 
@@ -23,6 +23,10 @@ Choose **Deform** and **FK** for a first test. Add **IK** for a bent chain with 
 Use **FK Dynamics** for a chain of FK controls or **Tweak Dynamics** for the joints along a subdivided bone. Preview the motion during playback, animate **Influence** on **RIG** and use **Collision** to keep links outside moving meshes. Under **Force Fields**, set a response above zero to choose a field collection independently of the collision meshes. Use **Regenerate RIG** to apply setting changes. Adding the FK mechanism requires **Generate RIG**.
 
 To record both systems, turn off **Only Selected** in **Shot_Retarget → RIG Controls Bake**. Click **FK**, leave the resulting Action active and click **Tweak & BB** for the same range. To edit live motion again, switch back to the original Action. Removing keys from a baked Action does not re-enable the simulation.
+
+## Changes in 0.70.3
+
+Fixed the eye button for nested systems in Generated RIG. It now hides only the settings of that system, leaving its header, sibling systems and bone collections visible.
 
 ## Changes in 0.70.2
 

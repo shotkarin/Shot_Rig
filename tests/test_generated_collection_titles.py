@@ -22,6 +22,8 @@ class CollectionLayout(RecordingLayout):
         operator = super().operator(operator_id, **kwargs)
         if operator_id == "shot_rig.toggle_local_collection":
             self.calls.append(("eye", operator))
+        if operator_id == "shot_rig.toggle_generated_ui_block":
+            self.calls.append(("block_eye", operator))
         return operator
 
 
@@ -104,7 +106,14 @@ def main():
     layout = CollectionLayout()
     addon.draw_generated_ui_tree(layout, bpy.context, props, rig)
     assert ("title", "Hand") in layout.calls
-    assert "Hand" in [eye.collection_name for kind, eye in layout.calls if kind == "eye"]
+    assert [eye.collection_name for kind, eye in layout.calls if kind == "eye"].count("Hand") == 1
+    eye, = [op for kind, op in layout.calls if kind == "block_eye" and op.block_kind == "SYSTEM"]
+    for hidden in (True, False):
+        assert bpy.ops.shot_rig.toggle_generated_ui_block(
+            rule_index=eye.rule_index, block_kind=eye.block_kind) == {"FINISHED"}
+        assert props.bone_rules[eye.rule_index].generated_ui_hidden == hidden
+        assert rig.data.collections_all["Hand"].is_visible_effectively
+        assert not folder("hand").generated_ui_group_hidden
     addon.switch_stored_rig_context(props, meta_obj=meta, rig_obj=rig)
     assert folder("hand").collection_title == "Palm"
     assert folder("hand").generated_ui_group_name == "Hand"

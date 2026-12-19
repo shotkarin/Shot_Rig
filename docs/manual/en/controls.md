@@ -15,7 +15,7 @@ A **system button** changes the active system. A **magnet** first matches the de
 
 - **IK Stretch** lets the chain reach beyond its normal length. **IK Rotation** follows target rotation at the end of the chain. For a change on frame 20, key the off state on 19 first.
 - **Insert Key** records panel properties such as system, parent, influence and stretch. Key the transforms of moving controls separately.
-- **Visibility** groups Control, **Deform**, **Tweak**, **BB** and Hidden. **Control** also toggles **Root**, even on rigs with no other control systems. Showing **Control** does not activate an inactive system. The eye hides a panel block but leaves its header available. Reordering here does not reorder **META** or reparent bones.
+- **Visibility** groups Control, **Deform**, **Tweak**, **BB** and Hidden. **Control** also toggles **Root**, even on rigs with no other control systems. Showing **Control** does not activate an inactive system. The system eye hides only its settings. Its header, sibling systems and bones stay visible. The collection eye controls the entire group and its bones. Reordering here does not reorder **META** or reparent bones.
 
 The **Generated RIG** dot follows the active controller, including in a multi-selection. Selecting **Root** or a bone without a system keeps the previous dot. This does not change the **FK/IK** blend. **Tweak** and **BB** visibility is independent, but **Shot_Retarget** still bakes them together.
 
