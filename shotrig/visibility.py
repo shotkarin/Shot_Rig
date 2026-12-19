@@ -91,7 +91,8 @@ def rule_property_identity(rule):
     if rule is None:
         return "chain"
     return (
-        (getattr(rule, "rig_chain_name", "") or "").strip()
+        (getattr(rule, "rig_chain_property_name", "") or "").strip()
+        or (getattr(rule, "rig_chain_name", "") or "").strip()
         or (getattr(rule, "block_label", "") or "").strip()
         or getattr(rule, "bone_name", "")
         or "chain"

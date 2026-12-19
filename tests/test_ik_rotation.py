@@ -62,7 +62,11 @@ def main():
     assert angles[0] > .03 and all(a > b for a, b in zip(angles, angles[1:])), angles
     assert (sample(9.99)[3].rotation_difference(end_rotation).angle) < .03
     assert constraint.use_location and constraint.influence == 1.0
+    system_key = addon.ik_fk_property_key(rule)
+    stretch_key = addon.stretch_property_key(rule)
+    rule.keep_rig_overrides = rule.keep_rig_constraints = True
     rule.rig_chain_name = "Renamed IK"
+    assert addon.ik_fk_property_key(rule) == system_key and addon.stretch_property_key(rule) == stretch_key
     assert addon.ik_rotation_property_key(rule) == key
     scene.frame_set(20)
     scene.tool_settings.use_keyframe_insert_auto = True
@@ -74,6 +78,8 @@ def main():
     addon.select_active(ctx, meta)
     assert bpy.ops.shot_rig.generate() == {"FINISHED"}, props.status_message
     assert key in rig and rig.pose.bones[ik_end_name].constraints.get("IK")
+    assert props.bone_rules[0].rig_chain_name == "Renamed IK"
+    assert system_key in rig and stretch_key in rig
     assert any(fcurve.data_path == addon.id_property_data_path(key)
                and len(fcurve.keyframe_points) == 3
                for fcurve in addon.iter_action_fcurves(rig.animation_data.action))

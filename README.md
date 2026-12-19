@@ -2,7 +2,7 @@
 
 Shot_Rig turns an existing Blender armature into an animation rig. Choose **FK**, **IK**, **Spline IK** or **Tweak** controls for each chain, preview dynamic motion as you animate, and use **Shot_Retarget** to transfer or bake a performance. Export multiple clips on a separate FBX skeleton containing only **Root** and **DEF** bones.
 
-**0.69.1** · Blender 5.2.0 minimum · Tested with 5.3.1
+**0.69.2** · Blender 5.2.0 minimum · Tested with 5.3.1
 
 **[Download latest release](https://github.com/shotkarin/Shot_Rig/releases/latest)** · [English manual](https://shotkarin.github.io/Shot_Rig/) · [Руководство на русском](https://shotkarin.github.io/Shot_Rig/ru/)
 
@@ -12,11 +12,11 @@ Give a tail follow-through with **FK Dynamics**, or use **Tweak Dynamics** to ma
 
 Choose which meshes the chain can collide with and which force fields affect it. For example, put wind for hair and wind for clothing in different collections. The field filter is independent of the collision collection. [Set up a dynamic chain](https://shotkarin.github.io/Shot_Rig/dynamics.html)
 
-## What’s new since 0.67.5
+## What’s new in 0.69.2
 
-- **Force Fields** supports 12 field types, including **Wind**, **Turbulence**, **Curve Guide** and **Fluid Flow** from a fixed gas domain. The default response is zero, so existing scenes keep their motion.
-- **Shot_Retarget** now switches between **META** and **RIG** without a **TARGET**. When baking creates an Action, its name gets a ` - Baked` suffix and **Info** shows both names.
-- **RIG Export** now groups **Prepare Export Rig**, **Add Export Action**, the export rig selector and **Automatic Mesh Correction** below the bake controls.
+- **Visibility → Control** now shows and hides **Root**, including on Tweak-only rigs.
+- Select a moving **Tweak** point or an **FK** bone to adjust its **Influence** and collision **Radius**. On existing rigs, run **Regenerate RIG** to install the new controls.
+- **Keep RIG Overrides → Constraints** retains the system name, chain and link influence and edited radii across both rebuild paths. Enable it **before** refreshing a rig with manual settings.
 
 ## What can I do with Shot_Rig?
 

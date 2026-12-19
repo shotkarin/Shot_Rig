@@ -116,6 +116,8 @@ def main():
     addon.select_active(ctx, meta)
     rules = scene.shot_rig_props.bone_rules
     chain_key = dyn.influence_key(rules[0])
+    # This refresh intentionally keeps a manual override on the first chain.
+    rules[0].keep_rig_overrides = rules[0].keep_rig_constraints = True
     rig[chain_key] = 0.
     rig.update_tag()
     rules[1].dynamics_damping = 1.

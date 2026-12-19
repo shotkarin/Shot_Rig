@@ -11,6 +11,10 @@ body { background-image:none; line-height:1.68; }
   letter-spacing:-.03em;color:var(--bs-navbar-brand-color);
 }
 .navbar .retarget-title {padding-block:var(--bs-navbar-brand-padding-y)}
+/* Reserve the active marker and keep subsection metrics stable on scroll. */
+.bs-sidebar .nav > li > a {border-right:1px solid transparent}
+.bs-sidebar .nav .nav > li > a:is(.active,:hover,:focus) {font-weight:normal}
+div[role="main"] video {max-width:100%;height:auto}
 @media(min-width:992px){
   #navbar-collapse > .navbar-nav {align-items:center;flex-wrap:nowrap;white-space:nowrap}
 }

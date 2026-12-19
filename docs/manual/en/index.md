@@ -1,6 +1,6 @@
 # Getting started with Shot_Rig
 
-**Shot_Rig 0.69.1 · Blender 5.2.0+**
+**Shot_Rig 0.69.2 · Blender 5.2.0+**
 
 Shot_Rig creates controls for an existing Blender armature. Choose **FK**, **IK**, **Spline IK** or **Tweak** for each chain, add dynamics and export multiple clips on one skeleton.
 
@@ -14,12 +14,6 @@ Press **N** in the 3D Viewport to open the sidebar. Use **Shot_Rig** to build th
 Use **FK Dynamics** to let a tail swing after a character stops. For a strand of hair, start with a single bone, set **Subdivide Bones** and enable **Tweak Dynamics**. The intermediate joints can move even without **FK**.
 
 No preliminary bake is needed. Start playback, adjust **Influence** on **RIG** and check how the chain moves around a deforming mesh. [Set up dynamics, fields and collisions](dynamics.md)
-
-## What’s new since 0.67.5
-
-- **Force Fields** supports 12 field types. Assign different field collections to **FK** and **Tweak**. Field response defaults to zero.
-- In **Shot_Retarget**, **S** switches between **META** and **RIG** when no **TARGET** is assigned. New baked Actions get a ` - Baked` suffix. **Info** shows both the previous and new names.
-- [Export preparation tools](retarget.md) now have a separate **RIG Export** section below **RIG Controls Bake**.
 
 ## Which object should I use?
 

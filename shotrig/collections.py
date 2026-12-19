@@ -43,6 +43,8 @@ def is_hidden_rig_collection(collection):
     return collection.name.startswith("Hidden (") and collection.name.endswith(")")
 
 def rig_collection_visibility_group(collection):
+    if collection.name == _m_common.ROOT_BONE_NAME:
+        return "CONTROLS"
     if is_hidden_rig_collection(collection):
         return "HIDDEN"
     kind = collection.name.split("-", 1)[0].upper()

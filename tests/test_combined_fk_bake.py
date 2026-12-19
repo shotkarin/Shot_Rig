@@ -24,6 +24,11 @@ assert bpy.ops.shot_rig.generate() == {"FINISHED"}, props.status_message
 rig = props.rig_object
 dyn = sys.modules[addon.__name__ + ".dynamics"]
 assert dyn.CONFIG in rig and dyn.tweak_dynamics.CONFIG in rig
+tk = dyn.tweak_dynamics.key(props.bone_rules[1])
+link = next(b for b in rig.pose.bones if tk in b)
+for frame, value in ((1, .95), (6, .2), (15, .55)):
+    link[tk] = value
+    link.keyframe_insert(addon.id_property_path(tk), frame=frame)
 key = addon.ik_fk_property_key(props.bone_rules[0])
 rig[key] = 1.
 for frame, value in ((1, 0.), (4, 0.), (5, .5), (6, 1.), (15, 1.)):

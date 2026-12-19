@@ -632,30 +632,29 @@ def draw_generated_ui_leaf(layout, context, props, panel_rig, entry, active_key,
         options.separator()
         draw_ik_rotation(options, panel_rig, rule, index)
     if rule.fk and getattr(rule, "damped_track", False):
-        draw_fk_influence(ik_box, context, panel_rig, rule)
+        draw_dynamics_influence(ik_box, context, panel_rig, rule, "FK")
     if _m_dynamics.tweak_dynamics.enabled(rule):
-        key = _m_dynamics.tweak_dynamics.key(rule)
-        if key in panel_rig:
-            row = ik_box.row(align=True)
-            row.enabled = not _m_dynamics.is_baked(panel_rig, "TWEAK")
-            row.prop(panel_rig, _m_common.id_property_path(key), text="Tweak Dynamics: Influence",
-                     slider=True, text_ctxt=_m_localization.CONTEXT)
+        draw_dynamics_influence(ik_box, context, panel_rig, rule, "TWEAK")
 
 
-def draw_fk_influence(layout, context, rig, rule):
-    key = _m_dynamics.influence_key(rule)
+def draw_dynamics_influence(layout, context, rig, rule, system):
+    fk = system == "FK"
+    key = _m_dynamics.influence_key(rule) if fk else _m_dynamics.tweak_dynamics.key(rule)
     if key not in rig:
         layout.label(text="Regenerate RIG to enable live Influence", icon='INFO',
                      text_ctxt=_m_localization.CONTEXT)
         return
     row = layout.row(align=True)
-    row.enabled = not _m_dynamics.is_baked(rig, "FK")
+    row.enabled = not _m_dynamics.is_baked(rig, system)
     path = _m_common.id_property_path(key)
-    row.prop(rig, path, text="FK Dynamics: Influence", slider=True,
+    row.prop(rig, path, text="FK Dynamics: Influence" if fk else "Tweak Dynamics: Influence", slider=True,
              text_ctxt=_m_localization.CONTEXT)
     bone = getattr(context, "active_pose_bone", None)
     if bone and bone.id_data == rig and bone.select and key in bone:
         row.prop(bone, path, text=bone.name, translate=False, slider=True)
+        radius = _m_dynamics.collisions.radius_key(key)
+        if radius in bone:
+            row.prop(bone, _m_common.id_property_path(radius), text="Radius", text_ctxt=_m_localization.CONTEXT)
 
 
 # Runtime dependencies are imported after definitions to break import cycles.

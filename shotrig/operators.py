@@ -1245,7 +1245,7 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
         yield _m_mechanics.generation_step(0.015, 'Checking Bone Blocks')
         _m_rules.sync_rule_references(meta_obj, props.bone_rules)
         yield _m_mechanics.generation_step(0.03, 'Synchronizing block names')
-        _m_handlers.sync_inherited_rig_chain_names(props.bone_rules)
+        _m_handlers.sync_inherited_rig_chain_names(props.bone_rules, existing_rig)
         _m_storage.prepare_runtime_rule_chains(meta_obj, props.bone_rules)
         yield _m_mechanics.generation_step(0.05, 'Saving META settings')
         _m_storage.save_bone_rules_to_meta(props, meta_obj, force=True)
@@ -1277,6 +1277,7 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
             for rule in props.bone_rules
         )
         yield _m_mechanics.generation_step(0.11, 'Preserving user constraints')
+        dynamics_snapshot = _m_dynamics.snapshot_overrides(existing_rig, props.bone_rules)
         (
             constraint_snapshot,
             _managed_constraint_count,
@@ -1563,7 +1564,7 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
         if status_action:
             status += f"\nAction: {status_action}"
         operation_name = 'Regenerate RIG' if self.reuse_ik_angles else 'Generate RIG'
-        _m_generation.store_fast_rig_cache(meta_obj, rig_obj, props.bone_rules)
+        _m_generation.store_fast_rig_cache(meta_obj, rig_obj, props.bone_rules, dynamics_snapshot)
         _m_common.MISSING_PAIR_STATUS_CACHE.pop(context.scene.as_pointer(), None)
         status += f"\n{operation_name} time: {time.perf_counter() - started_at:.2f} s"
         _m_common.set_status(context, status, severity=status_severity)

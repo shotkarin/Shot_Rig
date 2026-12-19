@@ -832,6 +832,7 @@ class ShotRigBoneRule(bpy.types.PropertyGroup):
         default="",
         update=_m_rules.update_generated_ui_setting,
     )
+    rig_chain_property_name: bpy.props.StringProperty(default="", options={"HIDDEN"})
     generated_ui_order: bpy.props.IntProperty(
         name="Generated UI Order",
         default=-1,
@@ -1400,7 +1401,7 @@ class ShotRigBoneRule(bpy.types.PropertyGroup):
     keep_rig_constraints: bpy.props.BoolProperty(
         name="Constraints",
         translation_context=_m_localization.CONTEXT,
-        description="Keep compatible constraints added or edited on the generated RIG, including constraints copied from META.",
+        description="Keep edited or added constraints, the system name, dynamics influence and per-bone collision radii on the RIG.",
         default=True,
         get=lambda self: _m_rules.keep_rig_option_value(self, "constraints"),
         set=lambda self, value: self.__setitem__("keep_rig_constraints", bool(value)),

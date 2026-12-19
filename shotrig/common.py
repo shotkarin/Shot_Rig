@@ -11,7 +11,7 @@ import zlib
 bl_info = {
     "name": "Shot_Rig",
     "author": "shot_karin",
-    "version": (0, 69, 1),
+    "version": (0, 69, 2),
     "blender": (5, 2, 0),
     "location": "View3D > Sidebar > Shot_Rig",
     "description": (
@@ -66,7 +66,7 @@ EXPORT_DEFORMATION_ADVICE = "Enable Automatic Mesh Correction in FBX export to p
 IK_STRETCH_TIP = f"Allow the IK chain to stretch to the target. {EXPORT_DEFORMATION_ADVICE}"
 
 RIG_VISIBILITY_GROUPS = {
-    "CONTROLS": ("Control", "Show or hide FK, IK, SPL and CTRL control collections without switching the active chain system"),
+    "CONTROLS": ("Control", "Show or hide Root and control collections without switching the active chain system"),
     "DEF": ("Deform", "Show or hide DEF collections without changing mesh deformation"),
     "TWEAK_BB": ("Tweak & BB", "Show or hide Tweak and B-Bone handle collections together"),
     "HIDDEN": ("Hidden", "Show or hide ORG, MCH and generated hidden collections"),
@@ -216,6 +216,7 @@ BLOCK_COPY_EXCLUDED_PROPERTIES = {
     "switch_parent_primary_uid",
     "ik_fk_blend",
     "rig_chain_inherited_name",
+    "rig_chain_property_name",
     "target_hide",
     "deform_state_valid",
     "deform_bb_handles_state",
@@ -267,6 +268,7 @@ MIRRORED_BLOCK_NAME_PROPERTIES = {
 }
 
 MIRROR_COMPARISON_EXCLUDED_PROPERTIES = {
+    "rig_chain_property_name",
     "block_color", "generated_ui_collection_color", "generated_ui_group_dissolved",
     "generated_ui_parent_uid", "generated_ui_group_parent_uid", "generated_ui_group_order",
     "switch_parent_ui_parent_uid", "custom_properties_ui_parent_uid",

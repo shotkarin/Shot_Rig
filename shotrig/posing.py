@@ -176,6 +176,9 @@ def migrate_shot_rig_system_property_channels(rig_obj, rules):
         ):
             valid_keys.add(_m_visibility.parent_switch_property_key(rule))
 
+    # A display label may match another chain's real key. Never migrate
+    # or delete a channel still bound to a generated system.
+    migrations = [(old, new) for old, new in migrations if old not in valid_keys]
     changed = 0
     for old_key, new_key in migrations:
         if old_key in rig_obj and new_key not in rig_obj:

@@ -290,7 +290,7 @@ def sync_active_rule_index(meta_obj, props):
         _m_common.IS_SYNCING_ACTIVE_RULE = False
     return True
 
-def sync_inherited_rig_chain_names(rules):
+def sync_inherited_rig_chain_names(rules, rig=None):
     """Batch inherited names; Generate persists the completed rules afterward."""
     
     previous_state = _m_common.IS_UPDATING_RULE_DEPENDENCIES
@@ -299,8 +299,18 @@ def sync_inherited_rig_chain_names(rules):
         for rule in rules:
             inherited_name = rule.block_label.strip() or rule.bone_name
             previous_inherited_name = rule.rig_chain_inherited_name
+            # Display labels may change in Pose Mode. Keep driver and Action
+            # paths tied to the name used when the system was built.
+            if not rule.is_collection_block and not rule.rig_chain_property_name:
+                identity = _m_visibility.rule_property_identity(rule)
+                if rig and previous_inherited_name:
+                    old = _m_visibility.ik_fk_property_key_from_identity(previous_inherited_name)
+                    if old in rig and _m_visibility.ik_fk_property_key(rule) not in rig:
+                        identity = previous_inherited_name
+                rule.rig_chain_property_name = identity
             can_inherit = (
                 not rule.rig_chain_name
+                or (rig is not None and not _m_rules.keeps_rig_override(rule, "constraints"))
                 or rule.rig_chain_name == rule.bone_name
                 or (
                     previous_inherited_name

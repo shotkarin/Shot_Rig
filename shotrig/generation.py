@@ -407,10 +407,10 @@ def fast_shape_matches(bone, spec, recipe, segment_length=None):
             return False
     return abs(bone.custom_shape_wire_width-_m_common.DEFAULT_CUSTOM_SHAPE_WIRE_WIDTH) < 1e-6
 
-def store_fast_rig_cache(meta_obj, rig_obj, rules):
+def store_fast_rig_cache(meta_obj, rig_obj, rules, dynamics_snapshot=None):
     _m_constraints.prune_unused_constraint_actions()
     rule_map = _m_rig_model.build_rule_map(meta_obj, rules)
-    _m_dynamics.configure(rig_obj, rule_map)
+    _m_dynamics.configure(rig_obj, rule_map, saved=dynamics_snapshot)
     specs = [{"source_name": name, "name": name,
               "is_target": rule.target, "use_mch_only": not any((rule.deform, rule.fk, rule.ik,
                   rule.spline_ik, rule.target, rule.tweak, rule.target_connector)),
@@ -657,6 +657,7 @@ def iter_refresh_generated_rig(context, meta_obj, rig_obj, rules):
             rule.generated_ui_built_collection_title = built_titles.get(rule.collection_uid, "")
     _m_common.set_id_property(rig_obj, _m_common.FAST_RIG_CACHE_KEY, json.dumps(cache, separators=(",", ":")))
     _m_shapes.sync_generated_collection_colors(rules)
+    _m_handlers.sync_inherited_rig_chain_names(rules, rig_obj)
     _m_storage.save_runtime_rules_to_rig(rig_obj, rules, meta_obj)
     _m_storage.save_bone_rules_to_meta(_m_common.get_props(context), meta_obj, force=True, sync_collections=False)
     _m_visibility.switch_to_object_mode(context)
@@ -4169,6 +4170,7 @@ from . import common as _m_common
 from . import constraints as _m_constraints
 from . import drivers as _m_drivers
 from . import dynamics as _m_dynamics
+from . import handlers as _m_handlers
 from . import mechanics as _m_mechanics
 from . import operators as _m_operators
 from . import pairing as _m_pairing

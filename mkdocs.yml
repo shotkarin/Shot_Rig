@@ -28,6 +28,7 @@ plugins:
             Start: Начало
             Rigging: Риггинг
             Animation: Анимация
+            Overview: Обзор
             Delivery: Экспорт
             Help: Помощь
 nav:
@@ -39,7 +40,12 @@ nav:
   - Animation:
       - controls.md
       - dynamics.md
-  - Shot_Retarget: retarget.md
+  - Shot_Retarget:
+      - Overview: retarget.md
+      - transfer.md
+      - bake.md
+      - bake-dynamics.md
+      - rig-export.md
   - Delivery:
       - export.md
       - clips.md

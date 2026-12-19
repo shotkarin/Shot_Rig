@@ -186,9 +186,18 @@ class CollisionWorld:
         self.cache, self.groups = cache, groups
         self.signature, self.members = tuple(signature), members
 
-    def project(self, key, head, tip, previous):
-        name, radius = self.settings[key]
-        return project_link(self.groups.get(name, ()), head, tip, radius, previous)
+    def project(self, key, head, tip, previous, radius=None):
+        name, default = self.settings[key]
+        return project_link(self.groups.get(name, ()), head, tip, default if radius is None else radius, previous)
+
+
+def radius_key(key):
+    return key.replace("_influence_", "_radius_", 1)
+
+
+def local_radius(bone, key):
+    # Missing on pre-0.69.2 controls: use the stored chain preset until refresh.
+    return bone.get(radius_key(key)) if isinstance(key, str) else None
 
 
 def _contact(surface, head, axis, length, radius, epsilon):

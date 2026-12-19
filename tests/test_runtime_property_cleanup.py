@@ -54,6 +54,8 @@ def main():
     ik_only = add_rule(props, "IK_Only", ik=True)
     mixed = add_rule(props, "Mixed", fk=True, ik=True)
     target = add_rule(props, "Target", target=True)
+    mixed.rig_chain_property_name = mixed.rig_chain_name
+    mixed.rig_chain_name = "IK_Only"  # Display name must not take over a neighbouring IK channel.
     module.IS_UPDATING_RULE_DEPENDENCIES = False
 
     for rule in (fk_only, ik_only, mixed, target):

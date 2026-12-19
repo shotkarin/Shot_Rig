@@ -13,7 +13,7 @@ import bpy
 from bpy.app.handlers import persistent
 from mathutils import Quaternion, Vector
 
-from . import collisions, common, curve_contacts, force_fields, localization, mechanics, tweak_dynamics, visibility
+from . import collisions, common, curve_contacts, force_fields, localization, mechanics, rules, tweak_dynamics, visibility
 from .common import bl_info
 
 
@@ -62,26 +62,102 @@ def is_baked(rig, system=None):
                 and (tweak_dynamics.CONFIG not in rig or action.get(TWEAK_BAKED)))
 
 
+def _bindings(rig, links=None):
+    if links is None:
+        links = json.loads(rig.get(CONFIG, "[]"))
+    for name, _, _, key, *_ in links:
+        if isinstance(key, str):
+            yield name, key
+    for key, path, *_ in json.loads(rig.get(tweak_dynamics.CONFIG, "[]")):
+        for name in path[1:]:
+            yield name, key
+
+
 def live_bone_factors(rig):
-    """Yield the keyable local factors, not any unrelated custom properties."""
-    if CONFIG not in rig or is_baked(rig, "FK"):
+    """Key only the controls of systems that are still live."""
+    if CONFIG not in rig:
         return
-    for name, _, _, key, *_ in json.loads(rig[CONFIG]):
+    baked = tuple(prefix for prefix, system in ((INFLUENCE_PREFIX, "FK"), (tweak_dynamics.PREFIX, "TWEAK"))
+                  if is_baked(rig, system))
+    for name, key in _bindings(rig):
+        if key.startswith(baked):
+            continue
         bone = rig.pose.bones.get(name)
-        if bone and isinstance(key, str) and key in bone:
-            yield bone, key
+        if bone:
+            for prop in (key, collisions.radius_key(key)):
+                if prop in bone:
+                    yield bone, prop
 
 
-def _install_factor(owner, key, initial, description):
-    # Object and pose channel share a key so only the matching chain can
-    # display the selected bone's multiplier. Never overwrite keyed values.
-    if key not in owner and common.set_factor_id_property(owner, key, initial):
+def snapshot_overrides(rig, blocks):
+    """Capture values before Generate replaces pose bones. Never retain RNA pointers."""
+    saved = {}
+    if not rig or CONFIG not in rig:
+        return saved
+    keep = {key for rule in blocks if not rule.is_collection_block and rules.keeps_rig_override(rule, "constraints")
+            for key in (influence_key(rule), tweak_dynamics.key(rule))}
+    if not keep:
+        return saved
+    for name, key in _bindings(rig):
+        if key not in keep:
+            continue
+        if key in rig:
+            saved[None, key] = rig[key]
+        bone = rig.pose.bones.get(name)
+        if not bone:
+            continue
+        if key in bone:
+            saved[name, key] = bone[key]
+        radius = collisions.radius_key(key)
+        # An untouched radius should follow a changed META preset even with Keep.
+        if radius in bone and bone[radius] != bone.id_properties_ui(radius).as_dict().get("default"):
+            saved[name, radius] = bone[radius]
+    return saved
+
+
+def _install_factor(owner, key, initial, value, description):
+    if common.set_factor_id_property(owner, key, value):
         owner.id_properties_ui(key).update(default=float(initial), description=description)
 
 
-def configure(rig, rule_map, *, refresh=False):
+def _configure_controls(rig, links, old, defaults, surfaces, saved):
+    current = set(_bindings(rig, links))
+    for name, key in old - current:
+        bone = rig.pose.bones.get(name)
+        if bone:
+            for prop in (key, collisions.radius_key(key)):
+                if prop in bone:
+                    common.delete_id_property(bone, prop)
+    for key in {key for _, key in current}:
+        initial = defaults.get(key, 1.)
+        _install_factor(rig, key, initial, saved.get((None, key), initial),
+                        "Blend between the FK pose and the simulated motion" if key in defaults else
+                        "Blend between the original and simulated Tweak positions")
+    for name, key in current:
+        bone = rig.pose.bones[name]
+        fk = key in defaults
+        _install_factor(bone, key, 1., saved.get((name, key), 1.),
+                        "Multiply the chain's FK Dynamics influence for this bone only" if fk else
+                        "Multiply the chain's Tweak Dynamics influence for this link only")
+        radius = collisions.radius_key(key)
+        if key not in surfaces:
+            if radius in bone:
+                common.delete_id_property(bone, radius)
+            continue
+        base = float(surfaces[key][1])
+        if common.set_id_property(bone, radius, float(saved.get((name, radius), base))):
+            bone.id_properties_ui(radius).update(
+                default=base, min=0., soft_max=max(.1, base * 2), precision=4, subtype="DISTANCE",
+                description="Distance to keep between the FK link and the mesh surface in world units" if fk else
+                "Distance to keep between the Tweak chain and the mesh surface in world units")
+
+
+def configure(rig, rule_map, *, refresh=False, saved=None):
     links = []
-    keys = set()
+    defaults = {}
+    old = set(_bindings(rig)) if refresh else set()
+    if saved is None:
+        saved = snapshot_overrides(rig, set(rule_map.values())) if refresh else {}
     surfaces = {}
     filters = {}
     for helper in rig.data.bones:
@@ -92,22 +168,18 @@ def configure(rig, rule_map, *, refresh=False):
         rule = rule_map.get(helper.get(visibility.MECHANISM_COLLECTION_SOURCE_KEY))
         if bone and rule and rule.fk and rule.damped_track:
             key = influence_key(rule)
-            if key not in keys:
+            if key not in defaults:
                 if rule.dynamics_fields and rule.dynamics_field_collection:
                     filters[key] = rule.dynamics_field_collection
-                _install_factor(rig, key, rule.damped_track_influence,
-                                "Blend between the FK pose and the simulated motion")
+                defaults[key] = rule.damped_track_influence
                 if rule.dynamics_collision and rule.dynamics_collection:
                     surfaces[key] = (rule.dynamics_collection, rule.dynamics_radius)
-                keys.add(key)
-            _install_factor(rig.pose.bones[name], key, 1.,
-                            "Multiply the chain's FK Dynamics influence for this bone only")
             links.append((name, helper.name, bone.parent.name if bone.parent else "",
                           key, rule.dynamics_stiffness,
                           rule.dynamics_damping, rule.dynamics_gravity, rule.dynamics_fields))
     if not refresh:
         for key in tuple(rig.keys()):
-            if key.startswith(INFLUENCE_PREFIX) and key not in keys:
+            if key.startswith(INFLUENCE_PREFIX) and key not in defaults:
                 common.delete_id_property(rig, key)
     tweak_surfaces = {}
     for source, rule in rule_map.items():
@@ -134,7 +206,12 @@ def configure(rig, rule_map, *, refresh=False):
     if surfaces or curve_contacts.BINDINGS in rig:
         changed |= curve_contacts.configure(rig, links, surfaces, rule_map, tweak_surfaces)
     changed |= tweak_dynamics.configure(rig, rule_map)
+    _configure_controls(rig, links, old, defaults, surfaces, saved)
     if links or tweak_dynamics.CONFIG in rig:
+        if rig.animation_data:
+            # Re-evaluate existing keyed overrides on this frame after
+            # replacing the pose channels or resetting manual values.
+            rig.update_tag(refresh={'TIME'})
         _rig_names[rig.session_uid] = rig.name
         links.sort(key=lambda link: len(rig.data.bones[link[0]].parent_recursive))
         raw = json.dumps(links)
@@ -183,7 +260,7 @@ def _solve(rig, state, inputs, world, dt, replay=None):
     particles = {}
     resolved = {}
     moving = False
-    for link, (start, end, influence) in zip(state.links, inputs):
+    for link, (start, end, influence, radius) in zip(state.links, inputs):
         name, helper, parent, key, stiffness, damping, gravity, response = link
         offset = shifted.get(parent, Vector())
         head = start + offset
@@ -214,7 +291,7 @@ def _solve(rig, state, inputs, world, dt, replay=None):
                 # Resolve the pose the user actually sees, after Influence.
                 # Keep the contact out of the FK inputs and of the mesh graph.
                 old = previous[0] if previous else None
-                tip, normal = state.contacts.project(key, head, tip, old)
+                tip, normal = state.contacts.project(key, head, tip, old, radius)
                 if normal is not None:
                     rotation = rest.rotation_difference(inverse @ (tip - head))
                     # The spring stores an unblended tip. Feeding the visible
@@ -255,7 +332,7 @@ def _motion_input(source, world, bone, key):
     # unchanged until Regenerate installs the animated properties.
     influence = (common.clamp_factor(source.get(key, .9)) * common.clamp_factor(bone.get(key, 1.))
                  if isinstance(key, str) else key)
-    return world @ bone.head, world @ bone.tail, influence
+    return world @ bone.head, world @ bone.tail, influence, collisions.local_radius(bone, key)
 
 
 def _evaluate(scene, graph, rig, *, tick=False, timeline=False):
@@ -350,7 +427,7 @@ def _evaluate(scene, graph, rig, *, tick=False, timeline=False):
                                                         state.contacts, state.fields)
             moving |= swinging
         if state.curves:
-            state.curves.solve(graph, rig, state.contacts, state.links, inputs, weights)
+            state.curves.solve(graph, rig, state.contacts, state.links, inputs, weights, state.tweaks)
         state.inputs, state.frame, state.clock = signature, frame, now
         state.history[frame] = (signature, state.particles, resolved, tweak_result)
         count = len(state.links) + (len(state.tweaks.driven) if state.tweaks else 0)

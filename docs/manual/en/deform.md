@@ -21,7 +21,7 @@
 
 Enable the master checkbox on **META**, then keep only the categories you need. These apply to both operations.
 
-- **Constraints** retains compatible additions and edits, including edits to transferred constraints.
+- **Constraints** retains compatible additions and edits, including edits to transferred constraints. For this block it also keeps the system name in **Generated RIG**, chain and link **Influence** and edited collision radii. Without protection, rebuilding restores the block name and default dynamics settings. Animation keys are not deleted.
 - **Bone Shapes** retains widgets, display, colors and manual Bone Collection assignments.
 - **Relations** retains a compatible manual **CTRL** or **MCH** parent of an **IK** target, not arbitrary skeleton edits.
 - **Weights** preserves existing **RIG** paint for matching **DEF** groups. Before changing the subdivision layout, back up the paint and turn protection off.

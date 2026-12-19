@@ -6,7 +6,9 @@
 
 On **META**, raise **Stiffness** to pull the chain back towards the animated pose, **Damping** to stop oscillation sooner and **Gravity** to pull towards world −Z. Refresh with **Regenerate RIG**.
 
-In Pose Mode animate **Influence** between 0 (original pose) and 1 (simulation). A selected **FK** link has a multiplier: 0.8 for the chain × 0.5 for the link gives 40% local influence. The parent still moves.
+In Pose Mode select an **FK** bone or a moving **Tweak** point. The first **Influence** slider controls the chain. The second multiplies it for the selected link: 0.8 × 0.5 gives 40% local influence. At zero, the link follows its parent without adding its own simulated bend.
+
+For **Tweak**, the selected point controls the link ending there in the direction of simulation. The fixed anchor has no local multiplier.
 
 ## Force fields
 
@@ -34,12 +36,10 @@ When **Force Fields** is above zero, **Collection** appears below it. Leave it e
 
 Shot_Rig samples the midpoint of each link, including subdivided **Tweak** segments, and bends it without stretching. This approximates rather than replicates Blender particle physics. **Boid**, surface emission and some native field settings are not supported.
 
-### Return to editing
-
-To bake, turn off **Only Selected** and use the [corresponding system buttons](retarget.md). To revise the motion, select the original Action from before the first bake in the **Action Editor**, replay from the beginning and bake again. Even deleting all keys from a baked Action does not remove its bake flags. Do not delete keys to resume simulation.
-
 ## Hair against shoulders
 
 Enable **Collision** under the relevant dynamics system. Pick a **Collection** of simple shoulder and head meshes and set **Radius** to the clearance in world units. Nested collections and evaluated mesh deformation are considered. Avoid meshes driven by these same dynamic links. Keep the fixed base outside the collider.
 
-Replay from the start. Contact is tested on links, not every hair vertex; fast motion may skip a collision. For out-of-order rendering, turn off **Only Selected** in [Shot_Retarget](retarget.md) and bake each active system: **FK** for **FK Dynamics**, **Tweak & BB** for **Tweak Dynamics**.
+With **Collision** enabled and a collection assigned, **Radius** appears next to the selected link’s influence. It starts at the **META** radius. Adjust it directly on the **RIG**. Enable [Keep RIG Overrides → Constraints](deform.md) to keep edits across rebuilds. On older rigs, run **Regenerate RIG** first.
+
+Replay from the start. Contact is tested on links, not every hair vertex; fast motion may skip a collision. For out-of-order rendering, turn off **Only Selected** in [Shot_Retarget](bake-dynamics.md) and bake each active system: **FK** for **FK Dynamics**, **Tweak & BB** for **Tweak Dynamics**.

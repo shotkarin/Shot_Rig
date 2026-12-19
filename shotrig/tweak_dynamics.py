@@ -8,7 +8,7 @@ from graphlib import CycleError, TopologicalSorter
 from math import atan2, ceil, exp, pi
 from mathutils import Quaternion, Vector
 
-from . import common, curve_contacts
+from . import collisions, common, curve_contacts
 
 
 CONFIG = "shot_rig_tweak_dynamics"
@@ -26,7 +26,8 @@ def key(rule):
     return PREFIX + (rule.bone_uid or rule.bone_name)
 
 
-def advance(points, previous, dt, stiffness, damping, gravity, influence, fields=None, response=0., uid=None):
+def advance(points, previous, dt, stiffness, damping, gravity, influence, fields=None, response=0., uid=None,
+            factors=None):
     """Integrate world tangents, then reconstruct a chain of exact input lengths.
 
     Response varies with arc length, not subdivision count. Angular springs
@@ -83,9 +84,10 @@ def advance(points, previous, dt, stiffness, damping, gravity, influence, fields
             else:
                 moving = True
         particles.append((direction, velocity))
-        if influence < 1:
+        weight = influence * factors[i] if factors is not None else influence
+        if weight < 1:
             rotation = rest.rotation_difference(direction)
-            direction = Quaternion().slerp(rotation, influence) @ rest
+            direction = Quaternion().slerp(rotation, weight) @ rest
         result.append(result[-1] + direction * length)
     return result, (points[0], particles), moving
 
@@ -186,9 +188,6 @@ def configure(rig, rule_map):
                 stack.move(i, j)
                 changed = True
     keys = {row[0] for row in paths}
-    for uid in keys:
-        if uid not in rig and common.set_factor_id_property(rig, uid, 1.):
-            rig.id_properties_ui(uid).update(default=1., description="Blend between the original and simulated Tweak positions")
     for uid in tuple(rig.keys()):
         if uid.startswith(PREFIX) and uid not in keys:
             common.delete_id_property(rig, uid)
@@ -209,6 +208,8 @@ class Chains:
             if len(path) == 5:
                 path.append(0.)
         self.driven = {n for _, path, *_ in self.paths for n in path[1:]}
+        # Use the actual solved direction, including Switch Direction and forks.
+        self.tips = {(uid, a, b): b for uid, path, *_ in self.paths for a, b in zip(path, path[1:])}
         self.particles = {}
         self.last = {}
         self.handles = {}
@@ -242,6 +243,8 @@ class Chains:
         return (hash(tuple(tuple(v for row in m for v in row) for m in matrices)),
                 tuple(v for row in source.matrix_world for v in row),
                 tuple(source.get(uid, 1.) for uid, *_ in self.paths),
+                tuple((pose[n].get(uid, 1.), collisions.local_radius(pose[n], uid))
+                      for uid, path, *_ in self.paths for n in path[1:] if n in pose),
                 tuple((k, source[k]) for k in source.keys()
                       if k.startswith(("shot_rig_ik_fk_", "shot_rig_stretch_", "shot_rig_parent_"))))
 
@@ -306,8 +309,10 @@ class Chains:
             if replay is not None and tag in replay:
                 result, particles[tag] = replay[tag]
             else:
+                factors = [common.clamp_factor(pose[n].get(uid, 1.)) for n in path[1:]]
                 result, particles[tag], active = advance(
-                    points, self.particles.get(tag), dt, stiffness, damping, gravity, weight, fields, response, uid)
+                    points, self.particles.get(tag), dt, stiffness, damping, gravity, weight, fields, response, uid,
+                    factors)
                 if contacts and uid in contacts.settings:
                     # Preserve each link length; propagate a contact to the rest of the chain.
                     # Evaluate the curved B-Bone centreline separately after this shaft pass.
@@ -316,8 +321,10 @@ class Chains:
                     previous = self.last.get(tag) if tag in self.particles else None
                     for i, (start, end) in enumerate(zip(raw, raw[1:]), 1):
                         head = result[-1]
-                        tip, _ = contacts.project(uid, head, head + (end - start),
-                                                  previous[i] if previous else None)
+                        tip = head + (end - start)
+                        if factors[i - 1]:
+                            tip, _ = contacts.project(uid, head, tip, previous[i] if previous else None,
+                                                      collisions.local_radius(pose[path[i]], uid))
                         result.append(tip)
                 moving |= active
             output[tag] = (result, particles[tag])

@@ -5,7 +5,7 @@
 
 import json
 
-from . import common, visibility
+from . import collisions, common, visibility
 
 
 BINDINGS = "shot_rig_fk_curve_contacts"
@@ -178,7 +178,7 @@ class CurveContacts:
             if con.to_min_x or con.to_min_y or con.to_min_z:
                 con.to_min_x = con.to_min_y = con.to_min_z = 0.
 
-    def solve(self, graph, rig, contacts, links, inputs, weights):
+    def solve(self, graph, rig, contacts, links, inputs, weights, tweaks=None):
         channels = dict(offsets(rig, self.joints))
         active = {link[0]: link[3] for link, sample in zip(links, inputs)
                   if sample[2] > 0. and weights.get(link[0], 0.) > 0. and link[3] in contacts.settings}
@@ -196,7 +196,7 @@ class CurveContacts:
             pose = source.pose.bones
             world = source.matrix_world
             pushes = {}
-            for fk, _, name, start, end in self.segments:
+            for fk, org, name, start, end in self.segments:
                 key = active.get(fk)
                 if key is None or name not in pose:
                     continue
@@ -204,6 +204,17 @@ class CurveContacts:
                 surfaces = contacts.groups.get(group)
                 if not surfaces:
                     continue
+                if org:
+                    owner = fk
+                elif tweaks:
+                    owner = tweaks.tips.get((key, start, end)) or tweaks.tips.get((key, end, start))
+                    if not owner or pose[owner].get(key, 1.) <= 0.:
+                        continue
+                else:
+                    continue
+                local = collisions.local_radius(pose[owner], key)
+                if local is not None:
+                    radius = local
                 bone = pose[name]
                 matrix = world @ bone.matrix
                 count = bone.bone.bbone_segments
@@ -213,14 +224,16 @@ class CurveContacts:
                 clearance = radius * CLEARANCE_FACTOR
                 if lag and not lag.mute and lag.influence:
                     clearance *= CLEARANCE_FACTOR
+                move_start = start in channels and (org or pose[start].get(key, 1.) > 0.)
+                move_end = end in channels and (org or pose[end].get(key, 1.) > 0.)
                 for i in range(count + 1):
                     if count == 1:
                         point = world @ (bone.tail if i else bone.head)
                     else:
                         point = matrix @ bone.bbone_segment_matrix(i).translation
                     t = i / count
-                    a = 1. - t if start in channels else 0.
-                    b = t if end in channels else 0.
+                    a = 1. - t if move_start else 0.
+                    b = t if move_end else 0.
                     # Distribute a normal correction between the two controls.
                     # For a fixed first anchor only the second can move.
                     denom = a*a + b*b

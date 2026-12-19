@@ -13,6 +13,8 @@ class Page(HTMLParser):
         super().__init__()
         self.links = []
         self.switches = []
+        self.menu = []
+        self.subsections = []
         self.ids = set()
         self.lang = None
 
@@ -22,8 +24,12 @@ class Page(HTMLParser):
             self.lang = values["lang"]
         if "id" in values:
             self.ids.add(values["id"])
+            if tag == "h2":
+                self.subsections.append("#" + values["id"])
         if "switch-lang" in values.get("class", "").split():
             self.switches.append(values["href"])
+        if "dropdown-item" in values.get("class", "").split() and "href" in values:
+            self.menu.append(values["href"])
         for attr in ("href", "src"):
             if attr in values:
                 self.links.append(values[attr])
@@ -43,6 +49,10 @@ def verify():
             page.feed(path.read_text(encoding="utf-8"))
             assert page.lang == lang, path
             assert [(path.parent / s).resolve() for s in page.switches] == [other], path
+            for topic in ("retarget", "transfer", "bake", "bake-dynamics", "rig-export"):
+                assert topic + ".html" in page.menu, (path, topic)
+                if stem == topic:
+                    assert len(page.subsections) >= 2 and set(page.subsections) <= set(page.links), path
     for path, page in pages.items():
         for link in page.links:
             url = urlsplit(link)
