@@ -659,6 +659,7 @@ def iter_refresh_generated_rig(context, meta_obj, rig_obj, rules):
     _m_shapes.sync_generated_collection_colors(rules)
     _m_handlers.sync_inherited_rig_chain_names(rules, rig_obj)
     _m_storage.save_runtime_rules_to_rig(rig_obj, rules, meta_obj)
+    _m_operators.sync_system_eyes(meta_obj, rig_obj, rules)
     _m_storage.save_bone_rules_to_meta(_m_common.get_props(context), meta_obj, force=True, sync_collections=False)
     _m_visibility.switch_to_object_mode(context)
     yield _m_mechanics.generation_step(.96, "Synchronizing META weights")

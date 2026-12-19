@@ -365,6 +365,50 @@ def generated_service_collection_sources(rig_obj, rule_map):
     return result
 
 
+SYSTEM_EYE_HIDE = "shot_rig_system_eye_hide"
+
+
+def sync_system_eyes(meta, rig, rules):
+    """Layer system visibility over native pose hiding and collection visibility."""
+    if not meta or not rig or not rig.pose:
+        return
+    hidden = {rule.as_pointer() for kind, _, rule in _m_blocks.generated_ui_block_entries(rules)
+              if kind == "SYSTEM" and rule.generated_ui_hidden}
+    names = set()
+    if hidden:
+        rule_map = _m_rig_model.build_rule_map(meta, rules)
+        sources = {source for source, rule in rule_map.items() if rule.as_pointer() in hidden}
+        names.update(name for name, source in generated_service_collection_sources(rig, rule_map).items()
+                     if source in sources)
+        for bone in generated_control_pose_bones(rig):
+            try:
+                source = json.loads(bone.get(_m_common.FAST_SHAPE_BINDING_KEY, "{}")).get("source")
+            except (ValueError, TypeError, AttributeError):
+                continue
+            if source in sources and bone.name != _m_common.ROOT_BONE_NAME:
+                names.add(bone.name)
+
+        # Runtime bindings include unshaped IK links and shared targets.
+        # A shared control stays available if any consumer is still shown.
+        hidden_keys = {_m_visibility.ik_fk_property_key(rule) for rule in rules
+                       if rule.as_pointer() in hidden}
+        shared = set()
+        for key in rig.keys():
+            if key.startswith("shot_rig_visibility_") and key.endswith("_blend"):
+                dest = names if rig[key] in hidden_keys else shared
+                for system in ("fk", "ik", "spl"):
+                    dest.update(rig.get(key[:-6] + "_" + system + "_bones", "").splitlines())
+        names.difference_update(shared)
+    for bone in rig.pose.bones:
+        if bone.name in names:
+            if not bone.hide:
+                bone[SYSTEM_EYE_HIDE] = True
+                bone.hide = True
+        elif bone.get(SYSTEM_EYE_HIDE):
+            bone.hide = False
+            del bone[SYSTEM_EYE_HIDE]
+
+
 def legacy_collection_homes(meta_obj, rig_obj, rules, rule_map, service_sources):
     """Reconstruct unambiguous homes in rigs without a recorded baseline."""
     groups = _m_rig_model.build_collection_group_map(meta_obj, rules)
@@ -467,7 +511,7 @@ def snapshot_pose_bone_custom_shape(pose_bone):
             # The live widget follows ORG only while the generated solver exists.
             values.pop("custom_shape_transform_name")
     if hasattr(pose_bone, "hide"):
-        values["pose_hide"] = bool(pose_bone.hide)
+        values["pose_hide"] = bool(pose_bone.hide and not pose_bone.get(SYSTEM_EYE_HIDE))
     for identifier in (
         "custom_shape_scale_xyz",
         "custom_shape_translation",
@@ -1401,6 +1445,7 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
         if _m_handlers.sync_generated_collection_titles(props.bone_rules) or colors_changed:
             _m_storage.save_bone_rules_to_meta(props, meta_obj, force=True, sync_collections=False)
         _m_storage.save_runtime_rules_to_rig(rig_obj, props.bone_rules, meta_obj)
+        sync_system_eyes(meta_obj, rig_obj, props.bone_rules)
         for rule in props.bone_rules:
             _m_common.PENDING_STRETCH_UPDATES.pop(
                 (context.scene.name, rule.bone_uid or rule.bone_name), None,

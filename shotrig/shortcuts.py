@@ -1276,15 +1276,15 @@ class SHOTRIG_OT_toggle_generated_ui_block(bpy.types.Operator):
             hidden_property,
             not getattr(rule, hidden_property),
         )
-        _m_generated_ui.save_generated_ui_layout(
-            context,
-            props,
-            _m_pairing.current_pose_rig(context, props),
-        )
+        rig = _m_pairing.current_pose_rig(context, props)
+        if self.block_kind == "SYSTEM":
+            _m_operators.sync_system_eyes(props.meta_object, rig, props.bone_rules)
+        _m_generated_ui.save_generated_ui_layout(context, props, rig)
         return {"FINISHED"}
 
 
 # Runtime dependencies are imported after definitions to break import cycles.
+from . import operators as _m_operators
 from . import blocks as _m_blocks
 from . import generated_ui as _m_generated_ui
 from . import handlers as _m_handlers

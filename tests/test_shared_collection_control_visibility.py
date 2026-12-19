@@ -116,6 +116,20 @@ def main():
     assert module.generated_control_bone_is_visible(left_ik_target)
     assert not module.generated_control_bone_is_visible(right_ik_target)
 
+    # A local eye must not toggle the shared layer, the opposite chain,
+    # a shared target, or a bone already hidden manually.
+    manual = rig.pose.bones["FK-Lower.L"]
+    manual.hide = True
+    for hidden in (True, False):
+        rules["L"].generated_ui_hidden = hidden
+        module.sync_system_eyes(meta, rig, props.bone_rules)
+        assert rig.pose.bones[left_ik_target.name].hide == hidden
+        assert rig.pose.bones[left_fk.name].hide == hidden
+        assert not rig.pose.bones[right_fk.name].hide
+        assert not rig.pose.bones["CTRL-SharedControl"].hide
+        assert manual.hide and fk_collection.is_visible and ik_collection.is_visible
+    manual.hide = False
+
     hidden_fk = module.find_bone_collection(
         rig.data,
         "Hidden (FK-Arms)",
