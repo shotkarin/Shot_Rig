@@ -507,7 +507,7 @@ def draw_generated_rig_visibility(layout, rig_obj):
         collections = groups.get(group, ())
         visible = _m_collections.rig_visibility_group_is_enabled(rig_obj, group, collections)
         if group == "TWEAK":
-            detail = grid.row(align=True)
+            detail = grid.split(factor=0.5, align=True)
         row = (detail if group in _m_common.TWEAK_BB_VISIBILITY_TYPES else grid).row(align=True)
         row.enabled = bool(collections)
         row.operator(

@@ -17,7 +17,9 @@ class PreviewLayout:
 
     def column(self, **_kwargs): return self
     def box(self): return self
-    def split(self, **_kwargs): return self
+    def split(self, **kwargs):
+        self.split_options = kwargs
+        return self
     def row(self, **_kwargs): return self
     def grid_flow(self, **kwargs):
         self.grid = kwargs
@@ -72,6 +74,7 @@ assert any(path == '["Hair Visibility"]' for _owner, path, _text in preview.prop
 visibility = PreviewLayout()
 module.draw_generated_rig_visibility(visibility, rig)
 assert visibility.labels == [{'text': 'Visibility', 'icon': 'HIDE_OFF'}]
+assert visibility.split_options == {'factor': 0.5, 'align': True}
 assert visibility.grid == {'row_major': True, 'columns': 2, 'even_columns': True, 'align': True}
 assert visibility.operators == ['shot_rig.toggle_global_visibility'] * 5
 assert [button['text'] for button, _ in visibility.buttons] == [
