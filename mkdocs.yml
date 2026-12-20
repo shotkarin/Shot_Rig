@@ -5,8 +5,8 @@ use_directory_urls: false
 theme:
   name: mkdocs
   custom_dir: docs/theme
-  color_mode: dark
-  nav_style: dark
+  color_mode: light
+  nav_style: light
   highlightjs: false
   user_color_mode_toggle: false
   navigation_depth: 2

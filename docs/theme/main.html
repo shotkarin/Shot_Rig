@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set ru = i18n_page_locale == 'ru' %}
+{% set repo = 'https://github.com/shotkarin/Shot_Rig' %}
 {% block site_name %}
   <a class="navbar-brand" href="{{ nav.homepage.url|url }}">
     <img class="mark-rig" src="{{ 'img/shot-karin-circle.png'|url }}" width="36" height="36" alt="">
@@ -11,6 +13,48 @@
       {% endif %}
     {% endfor %}
   {% endif %}
+{% endblock %}
+
+{% block next_prev %}
+  <li class="nav-item">
+    <a class="nav-link" href="{{ repo }}" aria-label="GitHub" title="GitHub"><i class="fa-brands fa-github" aria-hidden="true"></i></a>
+  </li>
+  <li class="nav-item">
+    <a class="download-rig" href="{{ repo }}/releases/latest">{{ 'Скачать' if ru else 'Download' }} <i class="fa-solid fa-arrow-down" aria-hidden="true"></i></a>
+  </li>
+{% endblock %}
+
+{% block content %}
+  {% if page and page.file.name == 'index' %}
+    <div class="cover-rig">
+      <div class="cover-copy">
+        <div class="cover-name">Shot_Rig</div>
+        <div class="cover-subtitle" lang="en">Procedural Auto-Rig</div>
+        <nav class="features" aria-label="{{ 'Возможности' if ru else 'Features' }}">
+          <a href="blocks.html">{{ 'Модульный риггинг' if ru else 'Modular Rigging' }}</a>
+          <a href="controls.html">{{ 'Снаппинг систем' if ru else 'Multi-System Snapping' }}</a>
+          <a href="retarget.html">{{ 'Ретаргетинг' if ru else 'Retargeting' }}</a>
+          <a href="dynamics.html">{{ 'Динамика в реальном времени' if ru else 'Real-Time Dynamics' }}</a>
+          <a href="export.html">{{ 'Экспорт чистого скелета' if ru else 'Clean Skeleton Export' }}</a>
+        </nav>
+      </div>
+    </div>
+  {% endif %}
+  {{ super() }}
+{% endblock %}
+
+{% block footer %}
+  {% if page %}
+    <nav class="navbar guide-pages container" aria-label="{{ 'Страницы руководства' if ru else 'Manual pages' }}">
+      {% if page.previous_page %}
+        <a rel="prev" href="{{ page.previous_page.url|url }}">← {{ page.previous_page.title }}</a>
+      {% endif %}
+      {% if page.next_page %}
+        <a rel="next" href="{{ page.next_page.url|url }}">{{ page.next_page.title }} →</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+  {{ super() }}
 {% endblock %}
 
 {% block site_nav %}

@@ -16,6 +16,15 @@ The skeleton contains the original **DEF** hierarchy under an unkeyed **Root**. 
 
 If you prepare a rig first, choose correction **before** preparing it. Compare the exported model with the source at the most stretched pose. Shape correction improves the mesh, not the joint animation.
 
+## Why does the FBX contain only a skeleton?
+
+**Include Meshes** adds only supported meshes. **Prepare Export Rig** uses the same checks. If **Info** reports **0 mesh copies**, work on a copy of the scene and prepare the rig again. Exporting an existing **EXPORT** rig does not look for meshes on the original **RIG**.
+
+1. Check that the mesh is in the current **View Layer** and has exactly one viewport-enabled **Armature** modifier pointing to the **RIG**. Disabled modifiers do not even appear in the skipped mesh report.
+2. Use **Vertex Groups** without a mask. Disable **Preserve Volume**, **Multi Modifier** and **Bone Envelopes**. Compare bent poses with the original, as changing the skinning method can affect the silhouette.
+3. Check for **Shape Keys**, object constraints and animation data on the mesh object itself. Even an empty animation data block excludes the mesh. You can apply a constant shape to a mesh copy, but this will not preserve animated shape changes.
+4. Other supported viewport modifiers are **Mirror** before **Armature** and **Subdivision Surface** after it. **Automatic Mesh Correction** runs after mesh selection and does not bypass these checks.
+
 ## Import check
 
 In Object Mode choose **File → Import → Shot_Rig (.fbx)**. The importer keeps parents, turns off **Connected** on the imported skeleton and uses zero animation offset. Compare the first frame, extreme poses and contacts. Check morph import separately in your destination software.

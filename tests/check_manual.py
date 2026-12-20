@@ -14,12 +14,18 @@ class Page(HTMLParser):
         self.links = []
         self.switches = []
         self.menu = []
+        self.features = []
+        self.in_features = False
         self.subsections = []
         self.ids = set()
         self.lang = None
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
+        if tag == "nav":
+            self.in_features = "features" in values.get("class", "").split()
+        if tag == "a" and self.in_features:
+            self.features.append(values["href"])
         if tag == "html":
             self.lang = values["lang"]
         if "id" in values:
@@ -34,9 +40,14 @@ class Page(HTMLParser):
             if attr in values:
                 self.links.append(values[attr])
 
+    def handle_endtag(self, tag):
+        if tag == "nav":
+            self.in_features = False
+
 
 def verify():
     sources = ROOT / "docs/manual"
+    assert (SITE / "img/shot-rig-features.png").is_file()
     names = {p.stem for p in (sources / "en").glob("*.md")}
     assert names and names == {p.stem for p in (sources / "ru").glob("*.md")}
     pages = {}
@@ -48,6 +59,10 @@ def verify():
             page = pages[path] = Page()
             page.feed(path.read_text(encoding="utf-8"))
             assert page.lang == lang, path
+            if stem == "index":
+                assert page.features == [
+                    "blocks.html", "controls.html", "retarget.html", "dynamics.html", "export.html",
+                ], (path, page.features)
             assert [(path.parent / s).resolve() for s in page.switches] == [other], path
             for topic in (
                 "blocks", "parameters", "shortcuts",
