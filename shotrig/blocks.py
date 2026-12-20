@@ -1003,7 +1003,7 @@ class ShotRigBoneRule(bpy.types.PropertyGroup):
         default=False,
     )
     damped_track_influence: bpy.props.FloatProperty(
-        # Migration seed for previously saved Bone Blocks, not a live control.
+        # Legacy storage only; generated dynamics use their own Influence.
         options={"HIDDEN"},
         description="Blend between the FK pose and the simulated motion",
         translation_context=_m_localization.CONTEXT,

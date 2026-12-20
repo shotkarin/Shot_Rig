@@ -19,7 +19,7 @@ props = scene.shot_rig_props
 key = dyn.influence_key(props.bone_rules[0])
 name = "FK-Tail0_0"
 bone = rig.pose.bones[name]
-assert key in rig and abs(rig[key] - .9) < 1e-6 and bone[key] == 1.
+assert key in rig and rig[key] == 1. and bone[key] == 1.
 assert key not in rig.pose.bones["FK-Tail1_0"]
 rig.data.bones.active = bone.bone
 bone.select = True

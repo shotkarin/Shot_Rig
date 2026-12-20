@@ -135,6 +135,10 @@ def main():
     check_parent()
     generate()
     assert rig.data.bones[goal].parent.name == "CTRL-Carrier"
+    for blend in (0., .5, 1., 0.):
+        addon.set_ik_fk_value_unkeyed(ctx, rig, block("A"), blend)
+        assert addon.generated_control_bone_is_visible(rig.data.bones["CTRL-Carrier"]) == (blend > 0.)
+        assert not addon.generated_control_bone_is_visible(rig.data.bones[goal])
     assert rig.animation_data.drivers.find(extra_path)
     block("A").preserve_generated_shapes = True
     block("A").keep_rig_relations = True

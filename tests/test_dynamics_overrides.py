@@ -149,7 +149,7 @@ for fast in (True, False):
     rig.pose.bones[joint][tr] = .35
     generate(fast)
     assert props.bone_rules[0].rig_chain_name == "Hair"
-    assert rig[tk] == 1. and abs(rig[fk] - .9) < 1e-6
+    assert rig[tk] == rig[fk] == 1.
     assert rig.pose.bones[joint][tk] == 1. and abs(rig.pose.bones[joint][tr] - .025) < 1e-6
 
 for frame, value in ((1, .2), (7, .8)):

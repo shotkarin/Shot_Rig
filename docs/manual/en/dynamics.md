@@ -4,6 +4,8 @@
 
 ## Tune the motion
 
+For **FK Dynamics** and **Tweak Dynamics**, chain and link **Influence** default to **1.0**, independently of **Stiffness**. **Keep RIG Overrides → Constraints** preserves edited values.
+
 On **META**, raise **Stiffness** to pull the chain back towards the animated pose, **Damping** to stop oscillation sooner and **Gravity** to pull towards world −Z. Refresh with **Regenerate RIG**.
 
 In Pose Mode select an **FK** bone or a moving **Tweak** point. The first **Influence** slider controls the chain. The second multiplies it for the selected link: 0.8 × 0.5 gives 40% local influence. At zero, the link follows its parent without adding its own simulated bend.

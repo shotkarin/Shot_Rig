@@ -41,6 +41,8 @@ Test by rolling the foot and rotating one toe independently. Use the magnets for
 
 After setting **IK Target Parent**, animate the mechanism control. The original **IK-…_Target.L** stays in the skeleton under **Hidden** inside its **IK** collection. The right side uses its own **.R** collection. Enable **Hidden** to inspect helpers. Rotation compensation without a parent leaves the original goal available in **IK**.
 
+The target control and its assigned **Rotation Source** hide in **FK** and appear in **IK** or an **FK/IK** blend. The shared toe control stays available in both systems.
+
 ### When Rotation Source matters
 
 **Rotation Source** identifies which constraints should get an **Influence** driver during **Generate RIG**. It does not turn snapping on or off. If **Constraints** preserves an existing custom driver, that driver works with either setting.

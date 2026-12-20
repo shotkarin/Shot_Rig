@@ -184,7 +184,8 @@ def configure(rig, rule_map, *, refresh=False, saved=None):
             if key not in defaults:
                 if rule.dynamics_fields and rule.dynamics_field_collection:
                     filters[key] = rule.dynamics_field_collection
-                defaults[key] = rule.damped_track_influence
+                # Legacy META blocks store a Damped Track weight, not a RIG override.
+                defaults[key] = 1.
                 if rule.dynamics_collision and rule.dynamics_collection:
                     surfaces[key] = (rule.dynamics_collection, rule.dynamics_radius)
             links.append((name, helper.name, bone.parent.name if bone.parent else "",
@@ -356,7 +357,7 @@ def _enabled():
 def _motion_input(source, world, bone, key):
     # 0.60.0 saved a number instead of a key. Continue playing those files
     # unchanged until Regenerate installs the animated properties.
-    influence = (common.clamp_factor(source.get(key, .9)) * common.clamp_factor(bone.get(key, 1.))
+    influence = (common.clamp_factor(source.get(key, 1.)) * common.clamp_factor(bone.get(key, 1.))
                  if isinstance(key, str) else key)
     return world @ bone.head, world @ bone.tail, influence, collisions.local_radius(bone, key)
 

@@ -619,6 +619,7 @@ def update_ik_fk_collection_visibility(rig_obj):
     if not rig_obj or rig_obj.type != "ARMATURE":
         return
 
+    from . import posing, snap_mapping
     cache_key = rig_obj.as_pointer()
     cached = _m_common.IK_FK_VISIBILITY_CACHE.get(cache_key)
     visibility_signature = tuple(sorted(
@@ -627,7 +628,7 @@ def update_ik_fk_collection_visibility(rig_obj):
             str(rig_obj.get(key, "")),
         )
         for key in rig_obj.keys()
-        if str(key).startswith("shot_rig_visibility_")
+        if str(key).startswith("shot_rig_visibility_") or key == snap_mapping.STATE_KEY
     ))
     if (
         cached is None
@@ -709,10 +710,26 @@ def update_ik_fk_collection_visibility(rig_obj):
                     ),
                 )
             )
-        from . import snap_mapping
+        plan = snap_mapping.state(rig_obj).get("plan", {})
+        parents = snap_mapping.parents(plan)
+        # An explicitly assigned CTRL can have locks or constraints. Only
+        # resolve through a mechanism when it has a dedicated snap control.
+        owners = {}
+        shared = {link["control"] for item in plan.values() for link in snap_mapping.links(item)}
+        for goal, parent in parents.items():
+            target = rig_obj.pose.bones.get(goal)
+            if not target or not target.parent or target.parent.name != parent:
+                continue
+            owner = (target.parent if parent.startswith(_m_common.SIMPLE_CONTROL_PREFIXES)
+                     else posing.ik_snap_control(rig_obj, target))
+            controls = {link["source"] for link in snap_mapping.links(plan[goal]) if link.get("source")}
+            if owner and owner.name.startswith(_m_common.SIMPLE_CONTROL_PREFIXES):
+                controls.add(owner.name)
+            owners[goal] = controls - shared
         cached = {
             "configuration": tuple(configuration),
-            "goal_parents": snap_mapping.parents(snap_mapping.state(rig_obj).get("plan", {})),
+            "goal_parents": parents,
+            "goal_owners": owners,
             "values": None,
             "signature": visibility_signature,
             "expected_collections": None,
@@ -847,7 +864,9 @@ def update_ik_fk_collection_visibility(rig_obj):
     # Hidden child even at full IK, including single-system blocks.
     parents = cached["goal_parents"]
     for goal in parents:
-        bone_requirements.setdefault(goal, [True])
+        states = bone_requirements.setdefault(goal, [True])
+        for owner in cached["goal_owners"].get(goal, ()):
+            bone_requirements.setdefault(owner, []).extend(states)
     for bone_name, visible_states in bone_requirements.items():
         bone = rig_obj.data.bones.get(bone_name)
         set_generated_control_bone_visible(
