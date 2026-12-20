@@ -478,11 +478,14 @@ def iter_refresh_generated_rig(context, meta_obj, rig_obj, rules):
             raise ValueError("CTRL parent joints changed. Use Generate RIG to rebuild the rig hierarchy.")
         cache["base_parent_layout"] = 1
     kept_shape_names = _m_operators.preserved_shape_control_names(meta_obj, rig_obj, rules, rule_map)
+    snap_plan = _m_snap_mapping.check_refresh(meta_obj, rig_obj, rules)
     manual_parents = manual_ik_goal_parents(rig_obj)
+    for goal in _m_snap_mapping.parents(snap_plan):
+        manual_parents.pop(goal, None)
     if manual_parents and manual_parents.keys() - _m_operators.preserved_override_control_names(
         meta_obj, rig_obj, rules, "relations", rule_map,
     ):
-        raise ValueError("Use Generate RIG to restore the IK target parent, or enable Relations under Keep RIG Overrides.")
+        raise ValueError("Use Generate RIG to restore the IK target parent or set IK Target Parent in IK Target Setup.")
     if not cache.get("relations_layout") and any(
         rule.relations and rule.remove_parent and name != _m_shapes.resolved_rule_bone_name(meta_obj, rule)
         for name, rule in rule_map.items()
@@ -523,6 +526,10 @@ def iter_refresh_generated_rig(context, meta_obj, rig_obj, rules):
     if ("fk_master_links" in cache
             or cache.get("target_fk_links", {}) != _m_mechanics.target_fk_constraint_links(meta_obj, rule_map)):
         raise ValueError("Target visibility bindings changed. Use Generate RIG to update the controls.")
+    mapped_controls = {link["control"] for item in snap_plan.values()
+                       for link in _m_snap_mapping.links(item) if link["source"]}
+    if mapped_controls:
+        _m_snap_mapping.check_constraints(meta_obj, rig_obj, rule_map, mapped_controls, cache)
     _m_operators.reset_unpreserved_control_collections(meta_obj, rig_obj, rules)
     by_rule = {rule.bone_uid or rule.bone_name: rule for rule in rules if not rule.is_collection_block}
     specs = {entry["source_name"]: dict(entry) for entry in cache["specs"]}
@@ -597,6 +604,8 @@ def iter_refresh_generated_rig(context, meta_obj, rig_obj, rules):
     targets = {name: _m_common.CTRL_PREFIX+spec["name"] for name, spec in specs.items() if spec["is_target"]}
     for step, (name, (source, kind)) in _m_mechanics.generation_items(bindings.items(), .7, .9, "Updating META constraints"):
         yield step
+        if name in mapped_controls:
+            continue
         rule = by_rule[specs[source]["rule_key"]]
         if _m_rules.keeps_rig_override(rule, "constraints"):
             continue
@@ -675,6 +684,9 @@ def iter_refresh_generated_rig(context, meta_obj, rig_obj, rules):
     _m_visibility.select_active(context, rig_obj)
     bpy.ops.object.mode_set(mode="POSE")
     _m_pairing.show_pair_objects(meta_obj, rig_obj)
+    if snap_plan:
+        _m_common.IK_FK_VISIBILITY_CACHE.pop(rig_obj.as_pointer(), None)
+        _m_visibility.update_ik_fk_collection_visibility(rig_obj)
     if _m_dynamics.CONFIG in rig_obj or any(_m_dynamics.tweak_dynamics.enabled(r) for r in rule_map.values()):
         _m_dynamics.configure(rig_obj, rule_map, refresh=True)
     return len(changed_shapes), weight_result
@@ -912,6 +924,14 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
         for spec in target_specs
     }
     meta_ctrl_owners = _m_simple_control_joints.individually_driven_bones(meta_obj)
+    for rule in rules:
+        if rule.enabled and rule.ik and rule.snap_mapping:
+            meta_ctrl_owners.add(rule.snap_parent)
+            if rule.fk and rule.snap_compensate:
+                for link in (rule, *rule.snap_links):
+                    meta_ctrl_owners.add(link.snap_controller)
+                    if link.snap_source:
+                        meta_ctrl_owners.add(link.snap_source)
     rig_ctrl_owners = _m_simple_control_joints.individually_driven_bones(existing_rig)
     if existing_rig is not None:
         rig_ctrl_owners.update(
@@ -4181,6 +4201,7 @@ from . import rig_model as _m_rig_model
 from . import rules as _m_rules
 from . import shapes as _m_shapes
 from . import simple_control_joints as _m_simple_control_joints
+from . import snap_mapping as _m_snap_mapping
 from . import storage as _m_storage
 from . import visibility as _m_visibility
 from . import weights as _m_weights

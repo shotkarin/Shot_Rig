@@ -17,15 +17,17 @@ from . import storage as _m_storage
 _PREFIX = "shot_rig_block_"
 _FLAGS = (
     "deform smooth_bb_angle subdivide_weights relations hide_children hide_parent "
-    "remove_parent switch_parent keep_deform_bones switch_direction tweak target fk "
-    "tweak_dynamics damped_track ik spline_ik keep_rig_overrides keep_rig_constraints "
+    "remove_parent switch_parent keep_deform_bones switch_direction tweak target snap_shared_rotation fk "
+    "tweak_dynamics damped_track ik snap_mapping snap_compensate spline_ik keep_rig_overrides keep_rig_constraints "
     "keep_rig_shapes keep_rig_relations keep_rig_weights"
 ).split()
 _SHAPE_SCALES = {
     f"{kind}_shape_uniform_scale": kind for kind, _label in _m_common.BONE_SHAPE_LABELS
 }
 _COLLECTIONS = {"dynamics_collection", "tweak_collection", "dynamics_field_collection", "tweak_field_collection"}
-_FIELDS = (*_FLAGS, "bbone_segments", "subdivide", "dynamics_field_collection", "tweak_field_collection",
+_UNDO_STRINGS = _COLLECTIONS.union(_m_common.SNAP_REFERENCE_FIELDS,
+                                   (field + "_uid" for field in _m_common.SNAP_REFERENCE_FIELDS))
+_FIELDS = (*_FLAGS, *_m_common.SNAP_REFERENCE_FIELDS, "bbone_segments", "subdivide", "dynamics_field_collection", "tweak_field_collection",
            "tweak_stiffness", "tweak_damping", "tweak_gravity", "tweak_fields",
            "tweak_collision", "tweak_collection", "tweak_radius",
            "dynamics_stiffness", "dynamics_damping", "dynamics_gravity", "dynamics_fields",
@@ -59,6 +61,9 @@ def _rule_for_bone(props, bone):
 
 
 def _available(rule, field):
+    if field in _m_common.SNAP_REFERENCE_FIELDS:
+        return (rule.snap_mapping and rule.ik and not rule.target
+                and (field == "snap_parent" or (rule.fk and rule.snap_compensate)))
     if field in {"tweak_stiffness", "tweak_damping", "tweak_gravity", "tweak_fields", "tweak_collision",
                  "tweak_collection", "tweak_radius", "tweak_field_collection"}:
         return (rule.deform and rule.tweak and rule.tweak_dynamics
@@ -79,6 +84,11 @@ def _available(rule, field):
 
 def draw_bone_block_editor(layout, rule, bone, field, **kwargs):
     layout.prop(rule if bone is None else bone, field if bone is None else _PREFIX + field, **kwargs)
+
+
+def draw_snap_reference(layout, rule, bone, field, meta):
+    layout.prop_search(rule if bone is None else bone, field if bone is None else _PREFIX + field,
+                       meta.data, "edit_bones" if meta.mode == "EDIT" else "bones")
 
 
 def draw_collision_collection(layout, rule, bone, field="dynamics_collection"):
@@ -107,7 +117,7 @@ def _journal_values(bone):
 
 def _record_edit_undo(bone, before, rule):
     after = {key: value for key, value in rule.items()
-             if isinstance(value, (bool, int, float)) or key in _COLLECTIONS}
+             if isinstance(value, (bool, int, float)) or key in _UNDO_STRINGS}
     changed = {key for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
     if not changed:
         return
@@ -206,7 +216,7 @@ def _accessors(field, default):
         rule = resolve(bone)
         if rule is not None and _available(rule, field) and getattr(rule, field) != value:
             before = ({key: val for key, val in rule.items()
-                       if isinstance(val, (bool, int, float)) or key in _COLLECTIONS}
+                       if isinstance(val, (bool, int, float)) or key in _UNDO_STRINGS}
                       if isinstance(bone, bpy.types.EditBone) else None)
             # Assign the canonical RNA property so dependent block settings are updated.
             setattr(rule, field, value)

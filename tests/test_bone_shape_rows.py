@@ -29,7 +29,7 @@ try:
         assert ('smooth_bb_angle' in fields) == (rule.deform and rule.bbone_segments > 1)
         assert 'bb_handles' not in fields
         assert fields.index('spline_ik') < fields.index('keep_rig_overrides') < fields.index('shapes_collapsed')
-        assert ('keep_rig_relations' in fields) == rule.keep_rig_overrides
+        assert 'keep_rig_relations' not in fields and 'snap_shared_rotation' not in fields
         assert ('keep_rig_weights' in fields) == rule.keep_rig_overrides
         assert ('fk_shape_color_normal' in fields) == ('fk' in expected)
 

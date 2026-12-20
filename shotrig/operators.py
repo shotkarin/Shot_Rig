@@ -13,6 +13,37 @@ from . import common as _m_common
 from . import localization as _m_localization
 from . import constraints as _m_constraints
 
+class SHOTRIG_OT_snap_link(bpy.types.Operator):
+    bl_idname = "shot_rig.snap_link"
+    bl_label = "Edit Rotation Compensation"
+    bl_options = {"UNDO"}
+
+    rule_index: bpy.props.IntProperty()
+    remove_index: bpy.props.IntProperty(default=-1)
+
+    @classmethod
+    def poll(cls, context):
+        props = _m_common.get_props(context)
+        return bool(props and props.meta_object and context.active_object == props.meta_object
+                    and not _m_mechanics.generation_running())
+
+    def execute(self, context):
+        props = _m_common.get_props(context)
+        if not 0 <= self.rule_index < len(props.bone_rules):
+            return {"CANCELLED"}
+        rule = props.bone_rules[self.rule_index]
+        if not (rule.ik and rule.fk and rule.snap_mapping and rule.snap_compensate):
+            return {"CANCELLED"}
+        if self.remove_index == -1:
+            rule.snap_links.add()
+        elif 0 <= self.remove_index < len(rule.snap_links):
+            rule.snap_links.remove(self.remove_index)
+        else:
+            return {"CANCELLED"}
+        _m_storage.save_bone_rules_to_meta(props, props.meta_object, force=True)
+        return {"FINISHED"}
+
+
 class SHOTRIG_OT_add_switch_parent(bpy.types.Operator):
     bl_idname = "shot_rig.add_switch_parent"
     bl_label = "Add Switch Parent"
@@ -902,7 +933,7 @@ def snapshot_pose_constraint(constraint, rig_obj):
             })
     return values
 
-def snapshot_preserved_rig_constraints(meta_obj, rig_obj, rules):
+def snapshot_preserved_rig_constraints(meta_obj, rig_obj, rules, scratch):
     if rig_obj is None:
         return {}, 0
     bindings = constraint_record_map(rig_obj, _m_common.FAST_CONSTRAINT_BINDINGS_KEY)
@@ -923,6 +954,7 @@ def snapshot_preserved_rig_constraints(meta_obj, rig_obj, rules):
         except (KeyError, ValueError, IndexError, TypeError):
             pass
     snapshot = {}
+    by_path = {}
     ignored = 0
     for bone_name in names:
         pose_bone = rig_obj.pose.bones.get(bone_name)
@@ -941,11 +973,35 @@ def snapshot_preserved_rig_constraints(meta_obj, rig_obj, rules):
                 ignored += 1
                 continue
             values = snapshot_pose_constraint(constraint, rig_obj)
+            by_path[constraint.path_from_id()] = values
             if copied:
                 values["meta_binding"] = bindings.get(bone_name)
             constraints.append(values)
         if constraints:
             snapshot[bone_name] = constraints
+    if by_path and rig_obj.animation_data:
+        mapped = _m_snap_mapping.state(rig_obj).get("managed", {})
+        # Edit-bone removal invalidates the original FCurves. Keep native
+        # copies, including variables, modifiers and keyframes, outside the
+        # scene until the matching constraint has passed the restore checks.
+        backup = None
+        for curve in rig_obj.animation_data.drivers:
+            owner, _, _prop = curve.data_path.rpartition(".")
+            values = by_path.get(owner)
+            if values is None and ".targets[" in owner:
+                # Armature constraint target weights are nested RNA paths.
+                values = by_path.get(owner.rpartition(".targets[")[0])
+            if values is None:
+                continue
+            record = mapped.get(curve.data_path)
+            if record and _m_snap_mapping.managed_curve(curve, rig_obj, record):
+                # The generated IK multiplier is not a user override. Keep
+                # the undriven strength, not the sampled FK value of zero.
+                values["properties"]["influence"] = record["strength"]
+                continue
+            if backup is None:
+                backup = scratch.objects.new("Constraint drivers", None).animation_data_create().drivers
+            values.setdefault("drivers", []).append(backup.from_existing(src_driver=curve))
     return snapshot, ignored
 
 def resolve_constraint_pointer(values, rig_obj):
@@ -1071,6 +1127,14 @@ def restore_preserved_rig_constraints(rig_obj, snapshot):
                 if constraint.type == "ACTION" and constraint.action is not None and "action_slot" in values:
                     slot = next((slot for slot in constraint.action.slots if slot.handle == values["action_slot"]), None)
                     constraint.action_slot = slot
+                if values.get("drivers"):
+                    drivers = rig_obj.animation_data_create().drivers
+                    for curve in values["drivers"]:
+                        # A fresh META copy can already occupy this channel.
+                        old = drivers.find(curve.data_path, index=curve.array_index)
+                        if old is not None:
+                            drivers.remove(old)
+                        drivers.from_existing(src_driver=curve)
                 restored += 1
             except (AttributeError, TypeError, ValueError, RuntimeError, ReferenceError):
                 skipped += 1
@@ -1267,6 +1331,12 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
             _m_common.set_status(context, message, severity="WARNING" if warning else None)
             return {"FINISHED"}
 
+        # Closing the generation iterator also frees temporary driver data
+        # on cancellation or an error during a modal rebuild.
+        with bpy.data.temp_data() as scratch:
+            return (yield from self._full_generation_steps(context, props, meta_obj, started_at, scratch))
+
+    def _full_generation_steps(self, context, props, meta_obj, started_at, scratch):
         if _m_pairing.get_context_armature(context) == meta_obj:
             _m_pairing.remember_meta_work_mode(meta_obj, context.mode)
 
@@ -1287,7 +1357,15 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
                 return {"CANCELLED"}
 
         yield _m_mechanics.generation_step(0.015, 'Checking Bone Blocks')
+        if meta_obj.mode == "EDIT" and any(r.enabled and r.ik and r.snap_mapping for r in props.bone_rules):
+            # Snap links are picked on EditBones, but validation and the
+            # dependency graph read the armature and pose before leaving Edit.
+            meta_obj.update_from_editmode()
         _m_rules.sync_rule_references(meta_obj, props.bone_rules)
+        _m_snap_mapping.migrate(meta_obj, existing_rig, props.bone_rules)
+        if existing_rig is None:
+            for rule in props.bone_rules:
+                rule.snap_migrated = True
         yield _m_mechanics.generation_step(0.03, 'Synchronizing block names')
         _m_handlers.sync_inherited_rig_chain_names(props.bone_rules, existing_rig)
         _m_storage.prepare_runtime_rule_chains(meta_obj, props.bone_rules)
@@ -1295,6 +1373,11 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
         _m_storage.save_bone_rules_to_meta(props, meta_obj, force=True)
         yield _m_mechanics.generation_step(0.065, 'Validating rig configuration')
         errors = _m_rig_model.validate_rules(meta_obj, props.bone_rules)
+        if not errors:
+            try:
+                snap_plan = _m_snap_mapping.build_plan(meta_obj, props.bone_rules)
+            except ValueError as error:
+                errors.append(str(error))
         if errors:
             _m_common.set_status(context, "\n\n".join(errors), True)
             return {"CANCELLED"}
@@ -1315,6 +1398,10 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
         parent_snapshot = _m_generation.snapshot_kept_ik_goal_parents(
             existing_rig, preserved_override_control_names(meta_obj, existing_rig, props.bone_rules, "relations"),
         )
+        mapped_parents = _m_snap_mapping.parents(snap_plan)
+        previous_parents = _m_snap_mapping.parents(_m_snap_mapping.state(existing_rig).get("plan", {}))
+        parent_snapshot = {goal: parent for goal, parent in parent_snapshot.items()
+                           if goal not in mapped_parents and previous_parents.get(goal) != parent}
         constraint_preservation_enabled = any(
             rule.enabled
             and _m_rules.keeps_rig_override(rule, "constraints")
@@ -1329,6 +1416,7 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
             meta_obj,
             props.rig_object,
             props.bone_rules,
+            scratch,
         )
         _m_visibility.switch_to_object_mode(context)
         yield _m_mechanics.generation_step(0.12, 'Preparing skin bindings')
@@ -1432,12 +1520,22 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
         if constraint_restore_count:
             _m_constraints.move_switch_parent_constraints_last(rig_obj)
         parent_restore_count = parent_skip_count = 0
-        if parent_snapshot:
+        if mapped_parents or parent_snapshot:
             yield _m_mechanics.generation_step(0.935, "Restoring IK target parents")
             parent_restore_count, parent_skip_count = _m_generation.restore_manual_ik_goal_parents(
-                context, rig_obj, parent_snapshot,
-                preserved_override_control_names(meta_obj, rig_obj, props.bone_rules, "relations"),
+                context, rig_obj, {**mapped_parents, **parent_snapshot},
+                set(mapped_parents).union(preserved_override_control_names(meta_obj, rig_obj, props.bone_rules, "relations")),
             )
+        mapping_warnings = _m_snap_mapping.install(rig_obj, snap_plan)
+        mapped_count = 0
+        for goal, parent in mapped_parents.items():
+            bone = rig_obj.data.bones.get(goal)
+            if not bone or not bone.parent or bone.parent.name != parent:
+                mapping_warnings.append(f"IK Target Setup: unsafe or missing parent {parent} for {goal}.")
+            else:
+                mapped_count += 1
+        parent_restore_count -= mapped_count
+        parent_skip_count -= len(mapped_parents) - mapped_count
         _m_collections.reset_generated_visibility(rig_obj)
         _m_storage.prepare_runtime_rule_chains(meta_obj, props.bone_rules)
         yield _m_mechanics.generation_step(0.955, 'Saving runtime configuration')
@@ -1490,6 +1588,9 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
                    f"calculated {rig_obj.get('shot_rig_ik_cache_calculated', 0)}")
         status_severity = "INFO"
         status_action = ""
+        if mapping_warnings:
+            status += "\nWARNING: " + "; ".join(mapping_warnings)
+            status_severity = "WARNING"
         vertex_group_warnings = []
         vertex_group_mode_warning = _m_weights.vertex_group_switch_warning(
             vertex_group_mode_result
@@ -1601,6 +1702,9 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
             )
             if constraint_skip_count:
                 status_severity = "WARNING"
+        if snap_plan:
+            driver_count = len(_m_snap_mapping.state(rig_obj)["managed"])
+            status += f"\nIK Target Setup: {mapped_count} IK target parent(s), {driver_count} generated driver(s)."
         if parent_restore_count:
             status += f"\nIK target parents kept: {parent_restore_count}."
         if parent_skip_count:
@@ -1886,6 +1990,7 @@ from . import pairing as _m_pairing
 from . import rig_model as _m_rig_model
 from . import rules as _m_rules
 from . import shapes as _m_shapes
+from . import snap_mapping as _m_snap_mapping
 from . import storage as _m_storage
 from . import visibility as _m_visibility
 from . import weights as _m_weights

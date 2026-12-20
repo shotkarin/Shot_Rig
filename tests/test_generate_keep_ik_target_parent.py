@@ -67,9 +67,15 @@ def main():
     con = rig.pose.bones[ctrl].constraints.new("LIMIT_LOCATION")
     con.name = "User Foot Roll Limit"
     for parent in (ctrl, mch):
+        # Simulate each pre-mapping file independently.
+        owner = rule_for("Bone.001")
+        owner.snap_migrated = owner.snap_mapping = False
+        owner.snap_parent = ""
         reparent(parent)
         rig.pose.bones[goal].location.x = .18
         assert generate() == rig
+        assert owner.snap_mapping and owner.snap_migrated
+        assert owner.snap_parent == parent.split("-", 1)[1]
         check(parent)
         assert abs(rig.pose.bones[goal].location.x) < 1e-6  # Generate still resets pose
         assert rig.pose.bones[ctrl].constraints.get("User Foot Roll Limit")
@@ -87,12 +93,15 @@ def main():
     owner.keep_rig_shapes = False
     rig.pose.bones[goal].custom_shape_scale_xyz = (.789,) * 3
     generate()
-    check(mch)  # Relations survives without keeping visual settings.
+    check(mch)  # The mapped goal no longer depends on any override switch.
     assert abs(rig.pose.bones[goal].custom_shape_scale_xyz.x - .789) > .001
 
     owner = rule_for("Bone.001")
     owner.keep_rig_shapes = True
     owner.keep_rig_relations = False
+    generate()
+    check(mch)
+    owner.snap_mapping = False
     rig.pose.bones[goal].custom_shape_scale_xyz = (.789,) * 3
     assert generate(fast=True, status="CANCELLED") == rig
     check(mch)
@@ -114,6 +123,7 @@ def main():
     rig.pose.bones[ctrl].constraints.remove(con)
 
     # A parent recorded by the old experimental mode isn't a manual edit.
+    rule_for("Bone.001").snap_migrated = False
     rule_for("Bone.001").preserve_generated_shapes = True
     reparent(ctrl)
     cache = json.loads(rig[addon.FAST_RIG_CACHE_KEY])
@@ -126,6 +136,7 @@ def main():
     check("Root")
 
     reparent(mch)
+    rule_for("Bone.001").snap_migrated = False
     rule_for("FootPivot").enabled = False
     generate()
     check("Root")

@@ -30,6 +30,15 @@ _busy = False
 
 
 @dataclass
+class FrameSample:
+    inputs: tuple
+    particles: dict
+    contacts: dict
+    tweaks: dict | None
+    helpers: tuple | None
+
+
+@dataclass
 class Motion:
     links: list
     contacts: collisions.CollisionWorld | None = None
@@ -43,6 +52,10 @@ class Motion:
     history: OrderedDict = field(default_factory=OrderedDict)
     ticking: bool = False
     clock: float = 0.
+    resting: bool = False
+    prepared: bool = False
+    manual_basis: int | None = None
+    rest_pose: tuple = ()
 
 
 def influence_key(rule):
@@ -239,6 +252,11 @@ def _spring(head, axis, previous, stiffness, damping, gravity, dt, bias=None, re
         direction = goal.normalized() if goal.length > 1e-8 else axis.normalized()
         return head + direction * length, Vector(), False
     point, velocity = previous
+    equilibrium = head + goal.normalized() * length
+    # A resting link can have moving siblings. Test after applying gravity,
+    # the parent's displacement and any field forces, never just the frame.
+    if not velocity.length_squared and point[:] == equilibrium[:]:
+        return point, velocity, False
     steps = max(1, ceil(dt * 120.))
     h = dt / steps
     drag = exp(-(1. + 2.8 * damping * frequency + resistance) * h)
@@ -248,10 +266,22 @@ def _spring(head, axis, previous, stiffness, damping, gravity, dt, bias=None, re
         unit = radial.normalized() if radial.length > 1e-8 else axis.normalized()
         point = head + unit * length
         velocity = velocity - unit * velocity.dot(unit)
-    equilibrium = head + goal.normalized() * length
     if (point - equilibrium).length < length * .0001 and velocity.length < length * .001:
         return equilibrium, Vector(), False
     return point, velocity, True
+
+
+def _write_helper(target, translation, rotation):
+    changed = False
+    if (target.location - translation).length_squared > 1e-16:
+        target.location = translation
+        changed = True
+    if target.rotation_quaternion.dot(rotation) < 0:
+        rotation.negate()
+    if target.rotation_quaternion != rotation:
+        target.rotation_quaternion = rotation
+        changed = True
+    return changed
 
 
 def _solve(rig, state, inputs, world, dt, replay=None):
@@ -260,6 +290,7 @@ def _solve(rig, state, inputs, world, dt, replay=None):
     particles = {}
     resolved = {}
     moving = False
+    changed = False
     for link, (start, end, influence, radius) in zip(state.links, inputs):
         name, helper, parent, key, stiffness, damping, gravity, response = link
         offset = shifted.get(parent, Vector())
@@ -313,14 +344,9 @@ def _solve(rig, state, inputs, world, dt, replay=None):
         shifted[name] = tip - end
         target = rig.pose.bones[helper]
         translation = inverse @ offset
-        if (target.location - translation).length_squared > 1e-16:
-            target.location = translation
-        if target.rotation_quaternion.dot(rotation) < 0:
-            rotation.negate()
-        if target.rotation_quaternion != rotation:
-            target.rotation_quaternion = rotation
+        changed |= _write_helper(target, translation, rotation)
     state.particles = particles
-    return moving, resolved
+    return moving, resolved, changed
 
 
 def _enabled():
@@ -380,7 +406,9 @@ def _evaluate(scene, graph, rig, *, tick=False, timeline=False):
                    for link in state.links)
     if state.contacts and not tick:
         state.contacts.update(graph, rig)
-    signature = (inputs, state.contacts.signature) if state.contacts else inputs
+    signature = (inputs, tuple(v for row in world for v in row))
+    if state.contacts:
+        signature += (state.contacts.signature,)
     if state.fields:
         if not tick:
             state.fields.update(graph, rig, frame * scene.render.fps_base / scene.render.fps)
@@ -389,26 +417,39 @@ def _evaluate(scene, graph, rig, *, tick=False, timeline=False):
         weights = state.curves.fk_weights(pose)
         signature += (state.curves.inputs(pose), tuple(weights.items()))
     if state.tweaks:
-        signature += (state.tweaks.inputs(source),)
+        tweak_inputs = state.tweaks.inputs(source)
+        signature += (tweak_inputs,)
     elapsed = frame - state.frame if state.frame is not None else 0.
+    prepared, state.prepared = state.prepared, False
+    simple = not state.contacts and not state.fields
+    if simple and state.tweaks and not state.links:
+        state.manual_basis = state.tweaks.basis(rig)
     now = perf_counter()
     fps = scene.render.fps / scene.render.fps_base
     replay = tweak_replay = None
+    if (simple and state.resting and not prepared and 0 < elapsed <= 4
+            and state.inputs == signature and state.frame in state.history
+            and (not state.tweaks or state.tweaks.parents(pose) == state.rest_pose)):
+        # Keep reverse scrubbing deterministic, without tagging the rig again.
+        state.history[frame] = state.history[state.frame]
+        state.frame, state.clock = frame, now
+        _trim_history(state)
+        return
     if elapsed:
         state.ticking = False
         if elapsed < 0 or elapsed > 4:
             # Backward playback can reuse a matching previously visited pose.
             # Never integrate a spring backward or jump across unrelated frames.
             saved = state.history.get(frame)
-            if saved and saved[0] == signature:
-                state.particles, replay, tweak_replay = saved[1:]
+            if saved and saved.inputs == signature:
+                state.particles, replay, tweak_replay = saved.particles, saved.contacts, saved.tweaks
             else:
                 state.particles = {}
                 if state.tweaks:
                     state.tweaks.particles = {}
             elapsed = 0.
         dt = elapsed / fps
-    elif state.inputs == signature:
+    elif state.inputs == signature and not prepared:
         if not tick or not state.ticking:
             return
         dt = min(now - state.clock, .05)
@@ -418,26 +459,47 @@ def _evaluate(scene, graph, rig, *, tick=False, timeline=False):
         dt = min(max(now - state.clock, 1 / 120.), .05) if state.inputs else 0.
     _busy = True
     try:
-        moving, resolved = _solve(rig, state, inputs, world.to_3x3(), min(dt, .2), replay)
+        moving, resolved, fk_changed = False, {}, False
+        if state.links:
+            moving, resolved, fk_changed = _solve(rig, state, inputs, world.to_3x3(), min(dt, .2), replay)
         if state.curves:
             state.curves.clear(rig)
         tweak_result = None
-        if state.tweaks:
-            swinging, tweak_result = state.tweaks.solve(graph, rig, min(dt, .2), tweak_replay,
-                                                        state.contacts, state.fields)
+        if state.tweaks and not any(tweak_inputs.weights):
+            state.tweaks.release(rig)
+            state.tweaks.particles = {}
+            state.tweaks.last = {}
+            tweak_result = {}
+        elif state.tweaks:
+            swinging, tweak_result = state.tweaks.solve(
+                graph, rig, min(dt, .2), tweak_replay, state.contacts, state.fields,
+                refresh=bool(fk_changed or state.curves),
+                reuse=tick and simple and not state.links and state.inputs == signature and not prepared)
             moving |= swinging
         if state.curves:
             state.curves.solve(graph, rig, state.contacts, state.links, inputs, weights, state.tweaks)
+        state.resting = (not moving and replay is None and tweak_replay is None
+                         and (not state.inputs or state.inputs == signature))
+        if state.resting and simple and state.tweaks:
+            state.rest_pose = state.tweaks.parents(rig.evaluated_get(graph).pose.bones)
         state.inputs, state.frame, state.clock = signature, frame, now
-        state.history[frame] = (signature, state.particles, resolved, tweak_result)
-        count = len(state.links) + (len(state.tweaks.driven) if state.tweaks else 0)
-        if len(state.history) > min(300, 12000 // max(count, 1)):
-            state.history.popitem(last=False)
+        helpers = None
+        if simple and not state.tweaks:
+            targets = (rig.pose.bones[link[1]] for link in state.links)
+            helpers = tuple((b.location.copy(), b.rotation_quaternion.copy()) for b in targets)
+        state.history[frame] = FrameSample(signature, state.particles, resolved, tweak_result, helpers)
+        _trim_history(state)
         state.ticking = moving and not timeline and not bpy.app.background
         if state.ticking and not bpy.app.timers.is_registered(shot_rig_dynamics_tick):
             bpy.app.timers.register(shot_rig_dynamics_tick, first_interval=1 / 60.)
     finally:
         _busy = False
+
+
+def _trim_history(state):
+    count = len(state.links) + (len(state.tweaks.driven) if state.tweaks else 0)
+    if len(state.history) > min(300, 12000 // max(count, 1)):
+        state.history.popitem(last=False)
 
 
 def initialize(context, rig):
@@ -465,6 +527,55 @@ def _rigs(graph):
         elif name not in bpy.data.objects:
             _states.pop(uid, None)
             _rig_names.pop(uid, None)
+
+
+@persistent
+def shot_rig_dynamics_prepare(scene, _graph=None):
+    """Use Blender's upcoming animation pass instead of forcing an extra one."""
+    if not _states or not _enabled():
+        return
+    layer = bpy.context.view_layer
+    if not layer or bpy.context.scene != scene:
+        return
+    for uid, state in tuple(_states.items()):
+        if state.contacts or state.fields or state.frame == scene.frame_current_final:
+            continue
+        # A rig excluded from this view layer won't receive the post pass.
+        rig = layer.objects.get(_rig_names.get(uid, ""))
+        if not _live(rig, uid, state):
+            continue
+        if state.tweaks and not state.links:
+            if not state.resting:
+                state.prepared = state.tweaks.release(rig)
+        elif not state.tweaks:
+            # Warm-start a repeated frame. This is only a prediction: the
+            # post handler always solves again against the actual FK inputs.
+            saved = state.history.get(scene.frame_current_final)
+            if saved and saved.helpers and not state.resting:
+                for link, (location, rotation) in zip(state.links, saved.helpers):
+                    target = rig.pose.bones.get(link[1])
+                    if target:
+                        _write_helper(target, location, rotation.copy())
+
+
+def _live(rig, uid, state):
+    if (not rig or rig.session_uid != uid or CONFIG not in rig or rig.mode == "EDIT"
+            or rig.data.pose_position != "POSE" or not common.id_data_is_editable(rig)):
+        return False
+    action = rig.animation_data.action if rig.animation_data else None
+    return (action.session_uid if action else 0) == state.action and not is_baked(rig)
+
+
+@persistent
+def shot_rig_dynamics_pose_prepare(scene, _graph=None):
+    if not _states or not _enabled() or bpy.context.scene != scene or bpy.context.mode != "POSE":
+        return
+    rig = bpy.context.active_object
+    state = _states.get(rig.session_uid) if rig else None
+    if (state and state.manual_basis is not None and not state.prepared
+            and state.frame == scene.frame_current_final and _live(rig, rig.session_uid, state)
+            and state.tweaks.basis(rig) != state.manual_basis):
+        state.prepared = state.tweaks.release(rig)
 
 
 @persistent
@@ -542,7 +653,9 @@ def shot_rig_dynamics_reset(_):
 
 def callbacks():
     handlers = bpy.app.handlers
-    return ((handlers.frame_change_post, shot_rig_dynamics_frame),
+    return ((handlers.frame_change_pre, shot_rig_dynamics_prepare),
+            (handlers.depsgraph_update_pre, shot_rig_dynamics_pose_prepare),
+            (handlers.frame_change_post, shot_rig_dynamics_frame),
             (handlers.depsgraph_update_post, shot_rig_dynamics_update),
             (handlers.load_post, shot_rig_dynamics_reset),
             (handlers.undo_pre, shot_rig_dynamics_reset),

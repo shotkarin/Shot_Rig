@@ -58,6 +58,10 @@ def main():
             assert rig.get("shot_rig_ik_cache_calculated") == 0
 
     reparent(target_name, parent_name)
+    # Keep testing the legacy fast path before a full migration.
+    assert chain.snap_migrated
+    regenerate("CANCELLED", error="IK Target Setup")
+    chain.snap_migrated = False
     target = rig.data.bones[target_name]
     key = addon.ik_fk_property_key(chain)
     rig[key] = 1.0

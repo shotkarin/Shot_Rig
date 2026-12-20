@@ -28,10 +28,10 @@
 | <span class="bb-icon bb-mirror" aria-hidden="true"></span>5 · Две половинки | Найден блок противоположной стороны с соответствующими зеркальными настройками. Это проверка совпадения, а не постоянная синхронизация. |
 | <span class="bb-icon bb-shapes" aria-hidden="true"></span>6 · Треугольник с вершинами | **Bone Shapes** — сохранять формы, цвета и назначение коллекций костей. |
 | <span class="bb-icon bb-constraints" aria-hidden="true"></span>7 · Кость со скобой | **Constraints** — сохранять ограничения, имя системы и настройки динамики на **RIG**. |
-| <span class="bb-icon bb-relations" aria-hidden="true"></span>8 · Связанные квадраты | **Relations** — сохранять совместимую ручную привязку родителя цели **IK**. |
+| <span class="bb-icon bb-relations" aria-hidden="true"></span>8 · Связанные квадраты | **IK Target Setup** — настроены связи цели IK для **IK**. |
 | <span class="bb-icon bb-weights" aria-hidden="true"></span>9 · Сетка квадратов | **Weights** — сохранять веса на **RIG** для совпадающих групп **DEF**. |
 
-Значки **6–9** отражают флажки **Keep RIG Overrides**. Они не означают, что вы уже меняли **RIG**. Значок весов не показывает, включено ли распределение весов при **Subdivide Bones**.
+Значки **6, 7, 9** отражают флажки **Keep RIG Overrides**. Они не означают, что вы уже меняли **RIG**. Значок весов не показывает, включено ли распределение весов при **Subdivide Bones**.
 
 ## Организация списка
 

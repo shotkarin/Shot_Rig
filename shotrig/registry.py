@@ -112,6 +112,8 @@ classes = (
     _m_retarget.ShotRigRetargetRule,
     _m_blocks.ShotRigPoleTargetSearchItem,
     _m_blocks.ShotRigSwitchParentOption,
+    _m_blocks.ShotRigSnapLink,
+    _m_operators.SHOTRIG_OT_snap_link,
     _m_blocks.ShotRigBoneRule,
     _m_blocks.ShotRigProperties,
     _m_orientation.SHOTRIG_UL_orientation_rules,
@@ -224,13 +226,14 @@ def ensure_sidebar_hotkey_listeners():
 def remove_previous_shot_rig_callbacks():
     """A text-editor run must not leave an older installed copy synchronizing."""
     handler_names = (
-        "depsgraph_update_post", "frame_change_post", "load_post",
+        "depsgraph_update_pre", "frame_change_pre", "depsgraph_update_post", "frame_change_post", "load_post",
         "undo_pre", "undo_post", "redo_pre", "redo_post",
     )
     callback_names = {
         "sync_shot_rig_bone_names", "shot_rig_frame_visibility_update",
         "restore_bone_name_subscriptions", "shot_rig_undo_pre", "shot_rig_undo_post",
         "shot_rig_dynamics_frame", "shot_rig_dynamics_update", "shot_rig_dynamics_reset",
+        "shot_rig_dynamics_prepare", "shot_rig_dynamics_pose_prepare",
     }
     previous_namespaces = []
     for handler_name in handler_names:

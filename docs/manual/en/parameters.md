@@ -31,6 +31,11 @@ On **META**, open **Shot_Rig → Bone Blocks** and click a bone row, not a colle
 | **Simple Control** | An independent **CTRL**. Turn off **FK**, **IK** and **Spline IK** first. Those three systems are unavailable while **Simple Control** is on. |
 | **FK** | Forward kinematics: rotate links from base to tip. Enables **FK Dynamics** settings. |
 | **IK** | Inverse kinematics: move the target and use the pole to guide the bend. A multi-bone chain cannot be perfectly straight. Give it a slight bend on **META** before generation. |
+| **IK Target Setup** | Optional **IK** setting. Set a goal parent, rotation compensation or both. Off by default. [Foot Roll setup](controls.md#snap-mapping). |
+| **IK Target Parent** | The **META** bone generating the **Simple Control** or mechanism-only **MCH** parent of the **IK** target. Takes precedence over a preserved manual parent. |
+| **Rotation Compensation** | For blocks with both **FK** and **IK**. Accounts for the source contribution during snaps and rotation baking to avoid adding it twice. |
+| **Shared Control** | The **Simple Control** that bends the followers of both systems together. |
+| **Rotation Source** | An optional **Simple Control** driving the shared control through **Transformation** or **Copy Rotation**. |
 | **Spline IK** | Shape the chain along a curve. **No Middle** (0) leaves two end controls named with the **SPL** prefix. **Middle Controls** sets the number of additional controls between them. |
 
 You can combine **FK**, **IK** and **Spline IK** in one block and [switch on RIG](controls.md). **IK** and **FK Dynamics** require an unbranched chain. If the last common bone has multiple children, start a separate block on each branch.
@@ -52,11 +57,10 @@ On **RIG**, **Influence** blends the animated pose with the simulation result. I
 
 ## Preserving manual edits
 
-**Keep RIG Overrides** is off by default. When you enable it on a new block, all four categories are checked. Uncheck the ones you want to refresh from **META** on the next rebuild.
+**Keep RIG Overrides** is off by default. When you enable it on a new block, all three categories are checked. Uncheck the ones you want to refresh from **META** on the next rebuild.
 
-- **Constraints** — constraints, the system name in **Generated RIG**, chain and link **Influence** and individual collision radii.
+- **Constraints** — constraints and their drivers, the system name in **Generated RIG**, chain and link **Influence** and individual collision radii.
 - **Bone Shapes** — display settings and bone collection assignments, including hidden collections.
-- **Relations** — a compatible **CTRL** or **MCH** parent manually assigned to an **IK** target.
 - **Weights** — weights painted on **RIG** when **DEF** groups match. This protects the result, not the subdivision algorithm.
 
 Back up the scene and turn off **Weights** protection before changing the subdivision layout. [When to use Generate or Regenerate](deform.md)

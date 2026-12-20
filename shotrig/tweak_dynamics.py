@@ -6,6 +6,7 @@
 import json
 from graphlib import CycleError, TopologicalSorter
 from math import atan2, ceil, exp, pi
+from typing import NamedTuple
 from mathutils import Quaternion, Vector
 
 from . import collisions, common, curve_contacts
@@ -16,6 +17,23 @@ PREFIX = "shot_rig_tweak_influence_"
 NAME = common.TWEAK_DYNAMICS_CONSTRAINT
 TANGENT = common.TWEAK_TANGENT_CONSTRAINT
 ROTATION_CHANNELS = ("to_min_x_rot", "to_min_y_rot", "to_min_z_rot", "influence")
+POSITION_CHANNELS = ("to_min_x", "to_min_y", "to_min_z")
+
+
+class ChainInputs(NamedTuple):
+    basis: int
+    weights: tuple
+    local: tuple
+    switches: tuple
+
+
+def _write(con, channels, values):
+    # Even assigning the current RNA value tags the entire armature for update.
+    for channel, value in zip(channels, values):
+        if getattr(con, channel) != value:
+            setattr(con, channel, value)
+    if con.influence != 1.:
+        con.influence = 1.
 
 
 def enabled(rule):
@@ -212,6 +230,8 @@ class Chains:
         self.tips = {(uid, a, b): b for uid, path, *_ in self.paths for a, b in zip(path, path[1:])}
         self.particles = {}
         self.last = {}
+        self.sample = None
+        self.resting = {}
         self.handles = {}
         for _, deform, start, end in curve_contacts.deform_segments(rig, None):
             for joint, handle in ((start, deform.bone.bbone_custom_handle_start),
@@ -236,17 +256,29 @@ class Chains:
                     self.controls.add(control.name)
                     pending.append(control.name)
         self.controls = tuple(sorted(self.controls))
+        handles = {n for names in self.handles.values() for n in names}
+        self.upstream = tuple(n for n in self.controls if n not in self.driven and n not in handles)
+
+    def parents(self, pose):
+        # Parents can be animated by external constraints without changing
+        # matrix_basis. Do not sleep through their evaluated movement.
+        return tuple(tuple(v for row in pose[n].matrix for v in row)
+                     for n in self.upstream if n in pose)
+
+    def basis(self, source):
+        pose = source.pose.bones
+        matrices = (pose[n].matrix_basis for n in self.controls if n in pose)
+        return hash(tuple(tuple(v for row in m for v in row) for m in matrices))
 
     def inputs(self, source):
         pose = source.pose.bones
-        matrices = (pose[n].matrix_basis for n in self.controls if n in pose)
-        return (hash(tuple(tuple(v for row in m for v in row) for m in matrices)),
-                tuple(v for row in source.matrix_world for v in row),
-                tuple(source.get(uid, 1.) for uid, *_ in self.paths),
-                tuple((pose[n].get(uid, 1.), collisions.local_radius(pose[n], uid))
-                      for uid, path, *_ in self.paths for n in path[1:] if n in pose),
-                tuple((k, source[k]) for k in source.keys()
-                      if k.startswith(("shot_rig_ik_fk_", "shot_rig_stretch_", "shot_rig_parent_"))))
+        return ChainInputs(
+            self.basis(source),
+            tuple(source.get(uid, 1.) for uid, *_ in self.paths),
+            tuple((pose[n].get(uid, 1.), collisions.local_radius(pose[n], uid))
+                  for uid, path, *_ in self.paths for n in path[1:] if n in pose),
+            tuple((k, source[k]) for k in source.keys()
+                  if k.startswith(("shot_rig_ik_fk_", "shot_rig_stretch_", "shot_rig_parent_"))))
 
     def constraints(self, rig):
         for n in self.driven:
@@ -263,7 +295,17 @@ class Chains:
                 if con and con.type == "TRANSFORM" and con.target == rig:
                     yield name, con
 
-    def align_tangents(self, pose, path, original, result, inverse, constraints):
+    def release(self, rig):
+        """Release only active overrides; leave manual transforms and offsets alone."""
+        changed = False
+        for bindings in (self.constraints(rig), self.tangent_constraints(rig)):
+            for _, con in bindings:
+                if con.influence:
+                    con.influence = 0.
+                    changed = True
+        return changed
+
+    def align_tangents(self, rotations, path, original, result, inverse, constraints):
         """Transport both handles by the joint swing, retaining roll and manual offsets."""
         def tangents(points):
             axes = [(inverse @ (b - a)).normalized() for a, b in zip(points, points[1:])]
@@ -279,29 +321,34 @@ class Chains:
             for name in self.handles[joint]:
                 con = constraints.get(name)
                 if con:
-                    rotation = swing @ pose[name].matrix.to_quaternion()
-                    con.to_min_x_rot, con.to_min_y_rot, con.to_min_z_rot = rotation.to_euler("XYZ")
-                    con.influence = 1.
+                    rotation = swing @ rotations[name]
+                    _write(con, ROTATION_CHANNELS, rotation.to_euler("XYZ"))
 
-    def solve(self, graph, rig, dt, replay, contacts=None, fields=None):
+    def solve(self, graph, rig, dt, replay, contacts=None, fields=None, *, refresh=True, reuse=False):
+        # A timer tick with identical inputs can advance the spring from the
+        # last clean sample. Store math values only, never evaluated RNA.
+        need_sample = not reuse or self.sample is None
+        if need_sample:
+            released = self.release(rig)
+            if refresh or released:
+                graph.update()
+        source = rig.evaluated_get(graph)
+        pose = source.pose.bones
         channels = dict(self.constraints(rig))
         tangents = dict(self.tangent_constraints(rig))
-        for con in (*channels.values(), *tangents.values()):
-            if con.influence:
-                con.influence = 0.
-        # Evaluate the clean animated pose once for all paths. No persistent
-        # constraints read downstream DEF data or the colliding geometry.
-        graph.update()
-        source = rig.evaluated_get(graph)
-        pose, world = source.pose.bones, source.matrix_world
-        inverse = world.inverted_safe()
-        particles, output, solved = {}, {}, {}
+        if need_sample:
+            world = source.matrix_world
+            points_by_name = {n: world @ pose[n].head for _, path, *_ in self.paths for n in path if n in pose}
+            rotations = {n: pose[n].matrix.to_quaternion() for n in tangents if n in pose}
+            self.sample = (points_by_name, rotations, world.inverted_safe())
+        points_by_name, rotations, inverse = self.sample
+        particles, output, solved, resting = {}, {}, {}, {}
         moving = False
         for uid, path, stiffness, damping, gravity, response in self.paths:
             weight = common.clamp_factor(source.get(uid, 1.))
             if not weight or path[0] not in pose or not all(n in channels for n in path[1:]):
                 continue
-            points = [world @ pose[n].head for n in path]
+            points = [points_by_name[n] for n in path]
             if path[0] in solved:
                 offset = solved[path[0]] - points[0]
                 points = [p + offset for p in points]
@@ -310,9 +357,18 @@ class Chains:
                 result, particles[tag] = replay[tag]
             else:
                 factors = [common.clamp_factor(pose[n].get(uid, 1.)) for n in path[1:]]
-                result, particles[tag], active = advance(
-                    points, self.particles.get(tag), dt, stiffness, damping, gravity, weight, fields, response, uid,
-                    factors)
+                previous = self.particles.get(tag)
+                token = None
+                if not contacts and not fields:
+                    token = (tuple(p[:] for p in points), weight, tuple(factors))
+                if previous and token and self.resting.get(tag) == token:
+                    result, particles[tag], active = self.last[tag], previous, False
+                else:
+                    result, particles[tag], active = advance(
+                        points, previous, dt, stiffness, damping, gravity, weight, fields, response, uid,
+                        factors)
+                if not active and token:
+                    resting[tag] = token
                 if contacts and uid in contacts.settings:
                     # Preserve each link length; propagate a contact to the rest of the chain.
                     # Evaluate the curved B-Bone centreline separately after this shaft pass.
@@ -329,12 +385,12 @@ class Chains:
                 moving |= active
             output[tag] = (result, particles[tag])
             if tangents:
-                self.align_tangents(pose, path, points, result, inverse.to_3x3(), tangents)
+                self.align_tangents(rotations, path, points, result, inverse.to_3x3(), tangents)
             for n, point in zip(path[1:], result[1:]):
                 solved[n] = point
                 con = channels[n]
-                con.to_min_x, con.to_min_y, con.to_min_z = inverse @ point
-                con.influence = 1.
+                _write(con, POSITION_CHANNELS, inverse @ point)
         self.particles = particles
+        self.resting = resting
         self.last = {tag: row[0] for tag, row in output.items()}
         return moving, output

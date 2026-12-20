@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "shot_rig"
-version = "0.70.4"
+version = "0.73.1"
 name = "Shot_Rig"
 tagline = "Rig dynamic bone chains, retarget animation and export FBX"
 maintainer = "shot_karin"
@@ -66,6 +66,7 @@ paths = [
   "shotrig/shapes.py",
   "shotrig/shortcuts.py",
   "shotrig/simple_control_joints.py",
+  "shotrig/snap_mapping.py",
   "shotrig/storage.py",
   "shotrig/system_bake.py",
   "shotrig/visibility.py",

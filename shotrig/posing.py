@@ -1041,7 +1041,11 @@ def align_ik_snap_control(context, rig_obj, target, control, desired_matrix):
         matrices = evaluated_pose_matrices(context, rig_obj, (target.name, control.name))
         actual = matrix_without_scale(matrices[target.name])
         distance, angle = pose_matrix_delta(actual, desired)
-        if distance <= 1e-5 and angle <= 0.001:
+        # A small orientation error at the ankle propagates to every toe.
+        # Quaternion.angle can round it to zero. Refine the actual basis
+        # before accepting the usual tolerance on the last attempt.
+        if distance <= 1e-5 and angle <= 0.001 and (
+                attempt == 4 or all((a - b).length <= 1e-5 for a, b in zip(actual.col, desired.col))):
             return True
         if attempt < 4:
             write_snap_matrix(control, desired @ actual.inverted() @ matrices[control.name])
@@ -1277,11 +1281,140 @@ def ordered_snap_followers(rig_obj, prefix, sources):
     yield from pending.items()
 
 
-def snap_follow_controls(context, rig_obj, prefix, sources, org_matrices):
+def shared_snap_controls(rig, rules, followers, system):
+    """Only opt-in CTRLs read by both counterparts of the same follower."""
+    candidates = {}
+    mapping = _m_snap_mapping.for_system(rig, system)
+    configured = _m_snap_mapping.links(mapping)
+    if not mapping and system.snap_mapping and system.snap_compensate:
+        configured = [dict(control=_m_common.generated_bone_name(_m_common.CTRL_PREFIX, link.snap_controller),
+                           source="") for link in (system, *system.snap_links) if not link.snap_source]
+    if configured:
+        for link in configured:
+            bone = rig.pose.bones.get(link["control"])
+            if bone and (not link["source"] or any(_m_snap_mapping.rotation_links(bone, rig, link["source"]))):
+                candidates[bone.name] = bone
+    else:
+        reserved = {link["control"] for item in _m_snap_mapping.state(rig).get("plan", {}).values()
+                    for link in _m_snap_mapping.links(item)}
+        for rule in rules:
+            if not (rule.enabled and rule.target and rule.snap_shared_rotation and not rule.is_collection_block):
+                continue
+            for prefix in _m_common.SIMPLE_CONTROL_PREFIXES:
+                bone = snap_control_for_source(rig, prefix, rule.bone_name)
+                if bone:
+                    if bone.name not in reserved:
+                        candidates[bone.name] = bone
+                    break
+    if not candidates:
+        return {}
+
+    def inputs(prefix, source):
+        bone = snap_control_for_source(rig, prefix, source)
+        return _m_snap_mapping.local_inputs(bone, rig) & candidates.keys()
+
+    result = {}
+    for source in followers[1:]:
+        for name in inputs(_m_common.FK_PREFIX, source) & inputs(_m_common.IK_PREFIX, source):
+            result.setdefault(candidates[name], set()).add(source)
+    return result
+
+
+def _local_rotation(rig, bone):
+    return rig.convert_space(pose_bone=bone, matrix=bone.matrix,
+                             from_space="POSE", to_space="LOCAL").to_quaternion()
+
+
+def _write_rotation(bone, rotation):
+    # Use the same axis locks as normal snaps, but never decompose the
+    # animator's location or signed scale back into their channels.
+    location, scale = bone.location.copy(), bone.scale.copy()
+    write_snap_matrix(bone, rotation.to_matrix().to_4x4(), basis=True)
+    bone.location, bone.scale = location, scale
+
+
+def _match_shared_rotations(context, rig, shared, desired):
+    """Invert the *current* evaluated contribution, never a cached Roll angle."""
+    preferred = set()
+    for bone, sources in shared.items():
+        path = {"QUATERNION": "rotation_quaternion", "AXIS_ANGLE": "rotation_axis_angle"}.get(
+            bone.rotation_mode, "rotation_euler")
+        original = getattr(bone, path).copy() if path == "rotation_euler" else tuple(getattr(bone, path))
+        # A previous FK value plus the newly active IK contribution may
+        # already be clamped by Limit Rotation. Sample the neutral input
+        # instead of trying to infer the contribution from that clipped sum.
+        _write_rotation(bone, Quaternion())
+        context.view_layer.update()
+        previous = math.inf
+        for _ in range(12):
+            delta = desired[bone] @ _local_rotation(rig, bone).inverted()
+            error = Vector(delta[1:]).length
+            if error < 1e-6 or error >= previous:
+                break
+            previous = error
+            _write_rotation(bone, delta @ bone.matrix_basis.to_quaternion())
+            context.view_layer.update()
+        residual = desired[bone] @ _local_rotation(rig, bone).inverted()
+        if Vector(residual[1:]).length > 1e-5:
+            # Locked axes, non-invertible constraints: use ordinary visual fit.
+            setattr(bone, path, original)
+            context.view_layer.update()
+            continue
+        if path == "rotation_euler":
+            # A local limit with min == max hides the input completely.
+            # Keep its authored channel if doing so leaves the match intact.
+            solved = bone.rotation_euler.copy()
+            candidate = solved.copy()
+            candidate.make_compatible(original)
+            for con in bone.constraints:
+                if (con.type != "LIMIT_ROTATION" or con.mute or con.influence != 1.0
+                        or con.owner_space != "LOCAL" or con.euler_order not in {"AUTO", bone.rotation_mode}):
+                    continue
+                for i, axis in enumerate("xyz"):
+                    if (getattr(con, "use_limit_" + axis)
+                            and getattr(con, "min_" + axis) == getattr(con, "max_" + axis)):
+                        candidate[i] = original[i]
+            if tuple(candidate) != tuple(solved):
+                bone.rotation_euler = candidate
+                context.view_layer.update()
+                if Vector((desired[bone] @ _local_rotation(rig, bone).inverted())[1:]).length > 1e-5:
+                    bone.rotation_euler = solved
+                    context.view_layer.update()
+        preferred.update(sources)
+        if auto_keying_enabled(context):
+            bone.keyframe_insert(data_path=path, group=bone.name)
+    return preferred
+
+
+def _matched_individual_rotation(context, rig, control, source, prefix, matrix):
+    """Prefer the original local offset only if it reproduces the visual pose."""
+    other = _m_common.IK_PREFIX if prefix == _m_common.FK_PREFIX else _m_common.FK_PREFIX
+    counterpart = snap_control_for_source(rig, other, source)
+    if not counterpart:
+        return False
+    if (control.rotation_mode == counterpart.rotation_mode
+            and control.rotation_mode not in {"QUATERNION", "AXIS_ANGLE"}):
+        for i, locked in enumerate(control.lock_rotation):
+            if not locked:
+                control.rotation_euler[i] = counterpart.rotation_euler[i]
+    else:
+        _write_rotation(control, counterpart.matrix_basis.to_quaternion())
+    context.view_layer.update()
+    # A rigid solver can stop short of its goal. The follower's control
+    # then has an offset even when its actual output is already exact.
+    output = rig.pose.bones.get(_m_common.generated_bone_name(_m_common.ORG_PREFIX, source))
+    return any(all((a - b).length < 1e-5 for a, b in zip(bone.matrix.col, matrix.col))
+               for bone in (output, control) if bone)
+
+
+def snap_follow_controls(context, rig_obj, prefix, sources, org_matrices, *, preferred=()):
     changed = []
     for source, control in ordered_snap_followers(rig_obj, prefix, sources):
         matrix = org_matrices.get(_m_common.generated_bone_name(_m_common.ORG_PREFIX, source))
         if matrix is None:
+            continue
+        if source in preferred and _matched_individual_rotation(context, rig_obj, control, source, prefix, matrix):
+            changed.append(control)
             continue
         if any(not c.mute and c.influence > 0.0 for c in control.constraints):
             match_snap_control_matrix(context, rig_obj, control, matrix)
@@ -1292,7 +1425,8 @@ def snap_follow_controls(context, rig_obj, prefix, sources, org_matrices):
     return changed
 
 
-def snap_fk_chain_to_matrices(context, rig_obj, chain, org_matrices, *, transfer_stretch=False, followers=False):
+def snap_fk_chain_to_matrices(context, rig_obj, chain, org_matrices, *, transfer_stretch=False, followers=False,
+                              preferred=()):
     mute_states = set_fk_damped_track_muted(rig_obj, chain, True)
     changed_bones = []
     try:
@@ -1302,6 +1436,10 @@ def snap_fk_chain_to_matrices(context, rig_obj, chain, org_matrices, *, transfer
         for bone_name, fk in controls:
             org_name = f"{_m_common.ORG_PREFIX}{bone_name}"
             if fk and org_name in org_matrices:
+                if bone_name in preferred and _matched_individual_rotation(
+                        context, rig_obj, fk, bone_name, _m_common.FK_PREFIX, org_matrices[org_name]):
+                    changed_bones.append(fk)
+                    continue
                 if transfer_stretch:
                     match_stretched_fk_matrix(context, rig_obj, fk, org_matrices[org_name])
                 else:
@@ -1907,7 +2045,7 @@ class SHOTRIG_UL_bone_rules(bpy.types.UIList):
                 content.label(text="", icon="MESH_DATA")
             if _m_rules.keeps_rig_override(item, "constraints"):
                 content.label(text="", icon="CONSTRAINT_BONE")
-            if _m_rules.keeps_rig_override(item, "relations"):
+            if item.ik and item.snap_mapping:
                 content.label(text="", icon="CON_CHILDOF")
             if _m_rules.keeps_rig_override(item, "weights"):
                 content.label(text="", icon="GROUP_VERTEX")
@@ -2052,7 +2190,8 @@ def draw_active_bone_rule(layout, context, props, rule):
         or rule.ik
         or rule.spline_ik
     )
-    flag(target_row, "target")
+    target_split = target_row.split(factor=detail_split, align=True)
+    flag(target_split, "target")
 
     fk_row = settings.row(align=True)
     fk_row.enabled = not rule.target
@@ -2068,6 +2207,26 @@ def draw_active_bone_rule(layout, context, props, rule):
     ik_row.enabled = not rule.target
     ik_split = ik_row.split(factor=detail_split, align=True)
     flag(ik_split, "ik")
+    if rule.ik:
+        flag(ik_split, "snap_mapping")
+        if rule.snap_mapping:
+            mapping = settings.box().column(align=True)
+            _m_block_editing.draw_snap_reference(mapping, rule, editor_bone, "snap_parent", props.meta_object)
+            if rule.fk:
+                header = mapping.row(align=True)
+                flag(header, "snap_compensate")
+                if rule.snap_compensate:
+                    idx = next(i for i, block in enumerate(props.bone_rules) if block == rule)
+                    header.operator("shot_rig.snap_link", text="", icon="ADD").rule_index = idx
+                    for field_name in ("snap_controller", "snap_source"):
+                        _m_block_editing.draw_snap_reference(mapping, rule, editor_bone, field_name, props.meta_object)
+                    for i, link in enumerate(rule.snap_links):
+                        row = mapping.row(align=True)
+                        fields = row.column(align=True)
+                        for field_name in ("snap_controller", "snap_source"):
+                            _m_block_editing.draw_snap_reference(fields, link, None, field_name, props.meta_object)
+                        op = row.operator("shot_rig.snap_link", text="", icon="X")
+                        op.rule_index, op.remove_index = idx, i
 
     spl_row = settings.row(align=True)
     spl_row.enabled = not rule.target
@@ -2098,7 +2257,8 @@ def draw_active_bone_rule(layout, context, props, rule):
             keep_split.label(text="")
         keep_options = keep_split.column(align=True)
         for option in _m_rules.KEEP_RIG_OPTIONS:
-            flag(keep_options, "keep_rig_" + option)
+            if option != "relations":
+                flag(keep_options, "keep_rig_" + option)
 
     box.separator()
     shapes_box = box.box()
@@ -2179,6 +2339,100 @@ def draw_active_bone_rule(layout, context, props, rule):
                 text="Active",
             )
 
+def _reuse_matching_ik(context, rig, rule, chain, followers, desired, shared, *, baking=False):
+    """Try the existing IK controls before fitting an ambiguous goal/pole."""
+    key = _m_visibility.ik_fk_property_key(rule)
+    if (not _m_common.id_data_is_editable(rig) or key not in rig
+            or current_chain_system(rig, rule) != "FK"
+            or not rig.pose.bones.get(_m_common.ik_target_bone_name(chain[-1]))):
+        return False
+    # The first follower (e.g. the foot) is driven by the goal itself.
+    # Independent followers like toes must not force a new pole solution.
+    core = []
+    for source in (*chain, *followers[:1]):
+        names = org_segment_names_for_source(rig, source)
+        if not names or any(name not in desired for name in names):
+            return False
+        core.extend(names)
+
+    original = rig[key]
+    ik_value = system_value_for_rule(rule, "IK")
+    rotations = {bone: _local_rotation(rig, bone) for bone in shared}
+    restore = None
+    try:
+        # Evaluate the real destination, including stretch and IK Rotation.
+        # The probe must not key the switch or change selection/visibility.
+        set_bake_system_value(context, rig, rule, ik_value)
+        actual = evaluated_pose_matrices(context, rig, desired)
+        if current_chain_system(rig, rule) != "IK" or actual.keys() != desired.keys():
+            return False
+
+        def matches(name):
+            # Compare the full basis (including twist, scale and shear) as
+            # well as translation. A rounded 100% in Info is not sufficient.
+            return all((a - b).length <= 1e-5
+                       for a, b in zip(actual[name].col, desired[name].col))
+
+        if not all(matches(name) for name in core):
+            # A mapped foot can rotate without the knee moving. Try just
+            # its master against the live solver before moving the pole.
+            target = rig.pose.bones[_m_common.ik_target_bone_name(chain[-1])]
+            if not (followers and target.parent
+                    and target.parent.name == _m_snap_mapping.for_system(rig, rule).get("parent")):
+                return False
+            foot = _m_common.generated_bone_name(_m_common.ORG_PREFIX, followers[0])
+            if foot not in desired:
+                return False
+            control = ik_snap_control(rig, target)
+            if control == target:
+                return False
+            from .system_bake import control_channels
+            restore = control_channels(control)
+            if not align_ik_snap_control(context, rig, target, control, desired[foot]):
+                return False
+            actual = evaluated_pose_matrices(context, rig, desired)
+            if not matches(foot) and not rig.get(_m_visibility.stretch_property_key(rule), False):
+                # Without stretch the solver's endpoint can differ slightly
+                # from the IK goal. Correct the measured positional residual
+                # and still require a match of the entire solved chain.
+                corrected = desired[foot].copy()
+                corrected.translation = target.head + (desired[foot].translation - actual[foot].translation)
+                if not align_ik_snap_control(context, rig, target, control, corrected):
+                    return False
+                actual = evaluated_pose_matrices(context, rig, desired)
+            if not all(matches(name) for name in core):
+                return False
+            restore = None
+        fit_followers = any(not matches(name) for name in desired.keys() - set(core))
+    finally:
+        if restore:
+            for path, values in restore.items():
+                setattr(control, path, values)
+        set_bake_system_value(context, rig, rule, original)
+
+    if baking:
+        set_bake_system_value(context, rig, rule, ik_value)
+    else:
+        set_ik_fk_value(context, rule, ik_value)
+    preferred = _match_shared_rotations(context, rig, shared, rotations)
+    if fit_followers or preferred:
+        snap_follow_controls(context, rig, _m_common.IK_PREFIX, followers[1:], desired, preferred=preferred)
+    if baking:
+        return True
+    if auto_keying_enabled(context):
+        props = _m_common.get_props(context)
+        for bone in target_system_pose_bones(
+            context, rig, props.meta_object, rule, props.bone_rules, "IK",
+        ):
+            keyframe_pose_transform(bone)
+    message, severity = snap_result_message(
+        "FK", "IK", rule.rig_chain_name or rule.bone_name,
+        *snap_pose_error(context, rig, desired),
+    )
+    _m_common.set_status(context, message, severity == "ERROR", severity=severity)
+    return True
+
+
 class SHOTRIG_OT_snap_ik_fk(bpy.types.Operator):
     bl_idname = "shot_rig.snap_ik_fk"
     bl_label = "Snap IK/FK"
@@ -2238,13 +2492,18 @@ class SHOTRIG_OT_snap_ik_fk(bpy.types.Operator):
         target_label = self.target_system or (
             "FK" if self.direction == "IK_TO_FK" else "IK"
         )
+        shared = (shared_snap_controls(rig_obj, props.bone_rules, follow_chain, rule)
+                  if {source_label, target_label} == {"FK", "IK"} else {})
+        if (self.direction == "FK_TO_IK" and source_label == "FK" and target_label == "IK"
+                and _reuse_matching_ik(context, rig_obj, rule, chain, follow_chain, org_matrices, shared)):
+            return {"FINISHED"}
         result = self.match_pose(context, rig_obj, rule, chain, follow_chain, org_matrices,
-                                 self.direction, source_label, target_label)
+                                 self.direction, source_label, target_label, shared=shared)
         return {"CANCELLED"} if result is None else {"FINISHED"}
 
     @staticmethod
     def match_pose(context, rig_obj, rule, chain, follow_chain, org_matrices,
-                   direction, source_label, target_label, *, baking=False):
+                   direction, source_label, target_label, *, baking=False, shared=None):
         """Match one pre-evaluated pose. Baking provides its own sample and keys."""
         def switch(value):
             if baking:
@@ -2253,6 +2512,8 @@ class SHOTRIG_OT_snap_ik_fk(bpy.types.Operator):
                 set_ik_fk_value(context, rule, value)
 
         org_names = tuple(org_matrices)
+        shared = shared or {}
+        rotations = {bone: _local_rotation(rig_obj, bone) for bone in shared}
         successor_name = follow_chain[0] if follow_chain else ""
         changed = []
 
@@ -2289,6 +2550,7 @@ class SHOTRIG_OT_snap_ik_fk(bpy.types.Operator):
                 if not (transfer_stretch or baking):
                     switch(0.0)
                 if follow_chain:
+                    preferred = _match_shared_rotations(context, rig_obj, shared, rotations)
                     changed_bones.extend(
                         snap_fk_chain_to_matrices(
                             context,
@@ -2297,6 +2559,7 @@ class SHOTRIG_OT_snap_ik_fk(bpy.types.Operator):
                             org_matrices,
                             transfer_stretch=transfer_stretch,
                             followers=True,
+                            preferred=preferred,
                         )
                     )
                 changed = changed_bones
@@ -2471,8 +2734,10 @@ class SHOTRIG_OT_snap_ik_fk(bpy.types.Operator):
                     context.view_layer.update()
                 # Followers can read the evaluated ORG of a sibling control.
                 # Fit them only after the actual destination system is active.
+                preferred = _match_shared_rotations(context, rig_obj, shared, rotations)
                 changed_follow_bones = snap_follow_controls(
                     context, rig_obj, _m_common.IK_PREFIX, follow_chain[1:], org_matrices,
+                    preferred=preferred,
                 )
                 changed.extend(bone for bone in (pole, parent, changed_bend_control, changed_twist_control) if bone)
                 changed.extend(changed_follow_bones)
@@ -3488,6 +3753,7 @@ from . import retarget as _m_retarget
 from . import rig_model as _m_rig_model
 from . import rules as _m_rules
 from . import shapes as _m_shapes
+from . import snap_mapping as _m_snap_mapping
 from . import shortcuts as _m_shortcuts
 from . import storage as _m_storage
 from . import visibility as _m_visibility

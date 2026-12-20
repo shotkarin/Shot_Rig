@@ -10,6 +10,12 @@ In Pose Mode select an **FK** bone or a moving **Tweak** point. The first **Infl
 
 For **Tweak**, the selected point controls the link ending there in the direction of simulation. The fixed anchor has no local multiplier.
 
+## If playback slows down
+
+Set the chain's **Influence** to 0 and compare playback over the same frames. If the scene is still slow, lower the **Multires** viewport level and temporarily disable heavy hair objects using the monitor icon in the **Outliner**. The eye icon alone may leave geometry evaluation active. Keep collision objects enabled.
+
+**FK Dynamics** can use recently visited frames to speed up repeated playback. Edits still trigger a fresh calculation. This does not replace [baking dynamics](bake-dynamics.md).
+
 ## Force fields
 
 1. On **META**, set **Force Fields** to 1 under **FK Dynamics** or **Tweak Dynamics**. The default is 0, which ignores fields. If both systems are active, start with one response to avoid doubling the effect.

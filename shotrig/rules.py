@@ -41,6 +41,13 @@ def update_switch_parent_primary(self, context):
         else ""
     )
 
+def update_snap_reference(rule, context, field):
+    props = getattr(getattr(context, "scene", None), "shot_rig_props", None)
+    meta = props.meta_object if props else None
+    bone = _m_shapes.find_bone_by_name(meta, getattr(rule, field)) if meta else None
+    setattr(rule, field + "_uid", _m_shapes.ensure_unique_bone_uid(meta, bone) if bone else "")
+
+
 def update_pole_uid(self, context):
     if self.ik_pole_bone == "__NONE__":
         self.ik_pole_uid = ""
@@ -495,6 +502,8 @@ def keep_rig_option_value(rule, option):
 
 
 def keeps_rig_override(rule, option):
+    if option == "relations" and rule and rule.snap_migrated:
+        return False
     return bool(rule and rule.keep_rig_overrides and getattr(rule, "keep_rig_" + option))
 
 

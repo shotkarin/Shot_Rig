@@ -225,7 +225,8 @@ def rename_bone_block_from_list(rule, value):
         if skin_plan is not None:
             apply_bone_rename_skin(meta, rig, old_name, name, skin_plan)
             for other in props.bone_rules:
-                for field in ("ik_pole_bone", "ik_pole_reference", "switch_parent_primary_name"):
+                for field in ("ik_pole_bone", "ik_pole_reference", "switch_parent_primary_name",
+                              *_m_common.SNAP_REFERENCE_FIELDS):
                     if getattr(other, field, "") == old_name:
                         setattr(other, field, name)
         _m_shapes.sync_rule_bone_names(meta, props.bone_rules)
@@ -779,7 +780,21 @@ class SHOTRIG_OT_set_block_enabled(bpy.types.Operator):
         rule.local_enabled = self.value
         return {"FINISHED"}
 
+class ShotRigSnapLink(bpy.types.PropertyGroup):
+    snap_controller: bpy.props.StringProperty(
+        name="Shared Control", options=set(), translation_context=_m_localization.CONTEXT,
+        update=lambda self, context: _m_rules.update_snap_reference(self, context, "snap_controller"))
+    snap_source: bpy.props.StringProperty(
+        name="Rotation Source", options=set(), translation_context=_m_localization.CONTEXT,
+        description="Optional. Leave empty to use existing constraints without adding drivers",
+        update=lambda self, context: _m_rules.update_snap_reference(self, context, "snap_source"))
+    snap_controller_uid: bpy.props.StringProperty(options={"HIDDEN"})
+    snap_source_uid: bpy.props.StringProperty(options={"HIDDEN"})
+
+
 class ShotRigBoneRule(bpy.types.PropertyGroup):
+    snap_links: bpy.props.CollectionProperty(type=ShotRigSnapLink)
+    snap_migrated: bpy.props.BoolProperty(options={"HIDDEN"})
     block_color: bpy.props.EnumProperty(
         name="Block Color",
         description="Color of the Collection Block icon",
@@ -1046,6 +1061,37 @@ class ShotRigBoneRule(bpy.types.PropertyGroup):
         default=False,
         update=_m_rules.update_ik,
     )
+    snap_mapping: bpy.props.BoolProperty(
+        name="IK Target Setup", default=False, options=set(),
+        translation_context=_m_localization.CONTEXT,
+        description="Configure the IK target parent and shared rotation for this system on META. Apply with Generate RIG",
+    )
+    snap_parent: bpy.props.StringProperty(
+        name="IK Target Parent", default="", options=set(),
+        translation_context=_m_localization.CONTEXT,
+        description="Optional META bone generating a CTRL or mechanism-only MCH parent for the IK goal",
+        update=lambda self, context: _m_rules.update_snap_reference(self, context, "snap_parent"),
+    )
+    snap_parent_uid: bpy.props.StringProperty(options={"HIDDEN"})
+    snap_compensate: bpy.props.BoolProperty(
+        name="Rotation Compensation", default=False, options=set(),
+        translation_context=_m_localization.CONTEXT,
+        description="Keep the shared bend on the controller during FK/IK snaps and drive its source constraints in IK unless already driven",
+    )
+    snap_controller: bpy.props.StringProperty(
+        name="Shared Control", default="", options=set(),
+        translation_context=_m_localization.CONTEXT,
+        description="Simple Control shared by FK and IK followers, for example the toe master",
+        update=lambda self, context: _m_rules.update_snap_reference(self, context, "snap_controller"),
+    )
+    snap_controller_uid: bpy.props.StringProperty(options={"HIDDEN"})
+    snap_source: bpy.props.StringProperty(
+        name="Rotation Source", default="", options=set(),
+        translation_context=_m_localization.CONTEXT,
+        description="Optional. Leave empty to use existing constraints without adding drivers",
+        update=lambda self, context: _m_rules.update_snap_reference(self, context, "snap_source"),
+    )
+    snap_source_uid: bpy.props.StringProperty(options={"HIDDEN"})
     spline_ik: bpy.props.BoolProperty(
         name="Spline IK",
         translation_context=_m_localization.CONTEXT,
@@ -1112,6 +1158,11 @@ class ShotRigBoneRule(bpy.types.PropertyGroup):
         description="Generate an independent CTRL control for this block instead of an FK, IK, or spline chain.",
         default=False,
         update=_m_rules.update_target,
+    )
+    snap_shared_rotation: bpy.props.BoolProperty(
+        name="Snap Shared Rotation", default=False, options={"HIDDEN"},
+        translation_context=_m_localization.CONTEXT,
+        description="Keep the evaluated local rotation on this shared control when snapping FK/IK followers that use it in both systems",
     )
     target_state_valid: bpy.props.BoolProperty(
         default=False,
@@ -1415,6 +1466,7 @@ class ShotRigBoneRule(bpy.types.PropertyGroup):
         set=lambda self, value: self.__setitem__("keep_rig_shapes", bool(value)),
     )
     keep_rig_relations: bpy.props.BoolProperty(
+        options={"HIDDEN"},
         name="Relations",
         translation_context=_m_localization.CONTEXT,
         description="Keep a manually assigned IK target parent when it is a compatible CTRL or MCH bone.",
@@ -1654,6 +1706,12 @@ def bone_shape_scale_is_available(rule, kind):
 
 
 def bone_block_flag_is_available(rule, flag):
+    if flag == "snap_mapping":
+        return rule.ik and not rule.target
+    if flag == "snap_compensate":
+        return rule.snap_mapping and rule.ik and rule.fk and not rule.target
+    if flag == "snap_shared_rotation":
+        return rule.target
     if flag == "tweak_dynamics":
         return rule.tweak and rule.deform
     if flag in BONE_BLOCK_KEEP_OPTIONS:

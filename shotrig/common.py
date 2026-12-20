@@ -11,7 +11,7 @@ import zlib
 bl_info = {
     "name": "Shot_Rig",
     "author": "shot_karin",
-    "version": (0, 70, 4),
+    "version": (0, 73, 1),
     "blender": (5, 2, 0),
     "location": "View3D > Sidebar > Shot_Rig",
     "description": (
@@ -42,6 +42,7 @@ IK_PREFIX = "IK-"
 SPL_PREFIX = "SPL-"
 
 CTRL_PREFIX = "CTRL-"
+SNAP_REFERENCE_FIELDS = ("snap_parent", "snap_controller", "snap_source")
 LEGACY_TGT_PREFIX = "TGT-"
 SIMPLE_CONTROL_PREFIXES = (CTRL_PREFIX, LEGACY_TGT_PREFIX)
 
@@ -201,6 +202,7 @@ META_UID_KEY = "shot_rig_meta_uid"
 META_LAST_WORK_MODE_KEY = "shot_rig_last_work_mode"
 
 BLOCK_COPY_EXCLUDED_PROPERTIES = {
+    "snap_migrated", "snap_shared_rotation",
     "block_color", "generated_ui_collection_color", "generated_ui_group_dissolved",
     "generated_ui_parent_uid", "generated_ui_group_parent_uid", "generated_ui_group_order",
     "generated_ui_built_collection_title", "generated_ui_group_name_is_custom",
@@ -213,6 +215,7 @@ BLOCK_COPY_EXCLUDED_PROPERTIES = {
     "bone_name",
     "bone_uid",
     "ik_pole_uid",
+    "snap_parent_uid", "snap_controller_uid", "snap_source_uid",
     "ik_pole_reference",
     "switch_parent_primary_uid",
     "ik_fk_blend",
@@ -260,6 +263,7 @@ BLOCK_COPY_DEPENDENCY_STATE_PROPERTIES = {
 }
 
 MIRRORED_BLOCK_NAME_PROPERTIES = {
+    "snap_parent", "snap_controller", "snap_source",
     "block_label",
     "rig_chain_name",
     "collection_group",

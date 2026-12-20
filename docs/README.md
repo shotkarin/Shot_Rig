@@ -1,4 +1,4 @@
-# Shot_Rig 0.70.4
+# Shot_Rig 0.73.1
 
 **Blender 5.2.0 or later.** Tested in Blender 5.3.1.
 
@@ -13,7 +13,7 @@ Choose **Deform** and **FK** for a first test. Add **IK** for a bent chain with 
 
 - **Generate RIG** builds the skeleton and resets manual pose, visibility and switches.
 - **Regenerate RIG** refreshes compatible settings and weights while retaining the pose where possible.
-- **Keep RIG Overrides** protects selected compatible edits: constraints, bone display and collections, **IK** target parenting, and weights.
+- **Keep RIG Overrides** protects constraints, bone display and collections, and weights. Set IK goal parents in **Snap Mapping**.
 - **Shot_Retarget** maps motion from **TARGET**, bakes controls and prepares export copies.
 - **File → Export → Shot_Rig (.fbx)** exports **DEF** under a static **Root**. Use **Include Meshes** with **Automatic Mesh Correction** when the mesh needs bend or stretch corrections.
 - **Add Export Action** replaces matching clips without asking. Keep a backup before rebuilding or replacing clips.
@@ -23,6 +23,34 @@ Choose **Deform** and **FK** for a first test. Add **IK** for a bent chain with 
 Use **FK Dynamics** for a chain of FK controls or **Tweak Dynamics** for the joints along a subdivided bone. Preview the motion during playback, animate **Influence** on **RIG** and use **Collision** to keep links outside moving meshes. Under **Force Fields**, set a response above zero to choose a field collection independently of the collision meshes. Use **Regenerate RIG** to apply setting changes. Adding the FK mechanism requires **Generate RIG**.
 
 To record both systems, turn off **Only Selected** in **Shot_Retarget → RIG Controls Bake**. Click **FK**, leave the resulting Action active and click **Tweak & BB** for the same range. To edit live motion again, switch back to the original Action. Removing keys from a baked Action does not re-enable the simulation.
+
+## Changes in 0.73.1
+
+**IK Target Setup** replaces the **Snap Mapping** label. With **IK Target Parent** set, the original solver goal stays in the IK collection's **Hidden** child. Rotation compensation alone keeps the original goal available.
+
+## Changes in 0.73.0
+
+**Snap Mapping** supports multiple shared controls per IK block. Leave **Rotation Source** blank to use existing constraints without installing a driver. Compatible legacy IK parents and shared controls migrate to META. The two old switches are no longer part of the interface.
+
+## Changes in 0.72.0
+
+**META → IK → Snap Mapping** configures the IK goal parent and optional shared rotation compensation for an existing mechanism such as Foot Roll. **Generate RIG** applies the links. FK/IK snapping and rotation baking account for the current contribution of the source control. Manual **Relations** remain available for other goals.
+
+## Changes in 0.71.0
+
+**Simple Control → Snap Shared Rotation** keeps the shared bend on a common controller during FK/IK snapping and rotation baking. It compensates for the active constraints on the way back and keeps individual follower rotations when they reproduce the pose. Off by default.
+
+## Changes in 0.70.7
+
+**Generate RIG** now retains drivers on compatible user constraints when **Keep RIG Overrides → Constraints** is enabled on the block that owns the constraint. Previously it could freeze **Influence** at the last evaluated value.
+
+## Changes in 0.70.6
+
+The FK → IK magnet keeps the current goal, its parent control and pole when they already reproduce the chain and foot pose. Individual toe edits can be matched separately. Range baking is unchanged.
+
+## Changes in 0.70.5
+
+Reduced redundant pose updates during live Tweak playback and editing. Repeated FK frames can reuse previously calculated helper transforms as an initial estimate. The solver still checks current animation inputs. Resting chains skip unnecessary work; collisions and force fields continue to sample their environment.
 
 ## Changes in 0.70.4
 

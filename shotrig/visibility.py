@@ -457,15 +457,15 @@ def has_manual_control_collection_assignment(data_bone, family, members):
     return bool(members and not automatic)
 
 
-def set_generated_control_bone_visible(data_bone, visible, show_hidden=False):
+def set_generated_control_bone_visible(data_bone, visible, show_hidden=False, *, internal_goal=False):
     if data_bone is None:
         return
     collection_names = generated_control_visibility_collections(data_bone)
     family = automatic_control_collection_family(collection_names)
     members = {item.name: item for item in data_bone.collections} if family else {}
-    if family and has_manual_control_collection_assignment(data_bone, family, members):
+    if not internal_goal and family and has_manual_control_collection_assignment(data_bone, family, members):
         return
-    visible = bool(visible) and not bool(
+    visible = not internal_goal and bool(visible) and not bool(
         data_bone.get("shot_rig_preserved_hide", False)
     )
     hidden = not visible
@@ -709,8 +709,10 @@ def update_ik_fk_collection_visibility(rig_obj):
                     ),
                 )
             )
+        from . import snap_mapping
         cached = {
             "configuration": tuple(configuration),
+            "goal_parents": snap_mapping.parents(snap_mapping.state(rig_obj).get("plan", {})),
             "values": None,
             "signature": visibility_signature,
             "expected_collections": None,
@@ -841,11 +843,19 @@ def update_ik_fk_collection_visibility(rig_obj):
         cached["expected_bones"] = None
         return
     show_hidden = bool(rig_obj.get(_m_common.BONE_TYPE_VISIBILITY_KEY + "HIDDEN", False))
+    # A mapped goal still drives the solver. Keep it in its own IK family's
+    # Hidden child even at full IK, including single-system blocks.
+    parents = cached["goal_parents"]
+    for goal in parents:
+        bone_requirements.setdefault(goal, [True])
     for bone_name, visible_states in bone_requirements.items():
+        bone = rig_obj.data.bones.get(bone_name)
         set_generated_control_bone_visible(
-            rig_obj.data.bones.get(bone_name),
+            bone,
             any(visible_states),
             show_hidden,
+            internal_goal=bool(bone and bone_name in parents and bone.parent
+                               and bone.parent.name == parents[bone_name]),
         )
     cached["expected_bones"] = {
         bone_name: generated_control_bone_is_visible(bone)

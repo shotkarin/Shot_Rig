@@ -1,6 +1,6 @@
 # Getting started with Shot_Rig
 
-**Shot_Rig 0.70.4 · Blender 5.2.0+**
+**Shot_Rig 0.73.1 · Blender 5.2.0+**
 
 Shot_Rig creates controls for an existing Blender armature. Choose **FK**, **IK**, **Spline IK** or **Tweak** for each chain, add dynamics and export multiple clips on one skeleton.
 

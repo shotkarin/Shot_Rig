@@ -676,6 +676,9 @@ def apply_bone_rule_values(rule, values, source_bone_name, target_bone_name, met
     _m_common.IS_UPDATING_RULE_DEPENDENCIES = True
     try:
         for identifier, value in values.items():
+            if identifier == "snap_links":
+                _m_storage.restore_snap_links(rule, value, mirror_names)
+                continue
             if identifier in _m_common.BLOCK_COPY_EXCLUDED_PROPERTIES:
                 continue
             if identifier == "switch_parents":
@@ -797,6 +800,9 @@ def mirrored_bone_rule_values(rule, meta_obj, serialized_values=None):
         ):
             expected[identifier] = mirrored_value
 
+    if "snap_links" in expected:
+        expected["snap_links"] = [{k: _m_common.mirror_side_text(v) for k, v in link.items()}
+                                  for link in expected["snap_links"]]
     parents = expected.get("switch_parents")
     if isinstance(parents, list):
         mirrored_parents = []

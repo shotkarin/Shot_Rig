@@ -446,6 +446,12 @@ def sync_rule_bone_names(meta_obj, rules):
         used_uids.add(bone_uid)
         rule.bone_name = bone.name
         rule.bone_uid = bone_uid
+        for link in (rule, *rule.snap_links):
+            for field in _m_common.SNAP_REFERENCE_FIELDS:
+                uid = getattr(link, field + "_uid", "")
+                if uid and (reference := find_bone_by_uid(meta_obj, uid)):
+                    if getattr(link, field) != reference.name:
+                        setattr(link, field, reference.name)
         if not rule.rig_chain_name:
             rule.rig_chain_name = bone.name
         if not getattr(rule, "switch_parent_ui_name", ""):

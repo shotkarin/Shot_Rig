@@ -28,10 +28,10 @@ Numbers are for reference only. Only applicable icons appear on the right, so id
 | <span class="bb-icon bb-mirror" aria-hidden="true"></span>5 · Two halves | The opposite block has matching mirrored settings. This is a comparison, not live synchronization. |
 | <span class="bb-icon bb-shapes" aria-hidden="true"></span>6 · Triangle with vertices | **Bone Shapes** — preserve widgets, colors and bone collection assignments. |
 | <span class="bb-icon bb-constraints" aria-hidden="true"></span>7 · Bone with bracket | **Constraints** — preserve constraints, system name and dynamics overrides on **RIG**. |
-| <span class="bb-icon bb-relations" aria-hidden="true"></span>8 · Linked squares | **Relations** — preserve a compatible manual **IK** target parent. |
+| <span class="bb-icon bb-relations" aria-hidden="true"></span>8 · Linked squares | **IK Target Setup** — snap mapping enabled for **IK**. |
 | <span class="bb-icon bb-weights" aria-hidden="true"></span>9 · Grid of squares | **Weights** — preserve weights on **RIG** for matching **DEF** groups. |
 
-Icons **6–9** reflect the **Keep RIG Overrides** checkboxes. They do not mean you have already edited the **RIG**. The weight icon does not indicate whether subdivision weight distribution is enabled.
+Icons **6, 7, 9** reflect the **Keep RIG Overrides** checkboxes. They do not mean you have already edited the **RIG**. The weight icon does not indicate whether subdivision weight distribution is enabled.
 
 ## Organizing the list
 

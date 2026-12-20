@@ -112,6 +112,20 @@ def main():
     resumed = compare(frames)
     print("Resumed", resumed)
     assert resumed < 1e-5
+    # Revisit a predicted frame after changing a key in the same Action.
+    # A cold run from the same start must give the same *new* animation.
+    scene.frame_set(1)
+    root.location.x = -.35
+    root.keyframe_insert("location", frame=5)
+    edited = {f: sample(f) for f in range(1, 10)}
+    assert (edited[5][0] - live[5][0]).length > .25
+    dyn.restart(rig)
+    for f, expected in edited.items():
+        assert max((a-b).length for a,b in zip(sample(f), expected)) < 1e-5
+    root.location.x = .6
+    root.keyframe_insert("location", frame=5)
+    dyn.restart(rig)
+    assert compare(frames) < 1e-5
     addon.switch_to_object_mode(ctx)
     addon.select_active(ctx, meta)
     rules = scene.shot_rig_props.bone_rules
@@ -142,6 +156,7 @@ def main():
     assert not rig.pose.bones["FK-Tail0_0"].custom_shape_transform
     addon.unregister()
     assert dyn.shot_rig_dynamics_frame not in bpy.app.handlers.frame_change_post
+    assert dyn.shot_rig_dynamics_prepare not in bpy.app.handlers.frame_change_pre
     print("FK_DYNAMICS_4_TAILS_OK")
 
 

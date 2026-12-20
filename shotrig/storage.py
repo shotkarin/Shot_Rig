@@ -9,10 +9,31 @@ import re
 import uuid
 
 
+def snap_link_values(rule, *, storage=False):
+    fields = ("snap_controller", "snap_source")
+    if storage:
+        fields += ("snap_controller_uid", "snap_source_uid")
+    return [{field: getattr(link, field) for field in fields} for link in rule.snap_links]
+
+
+def restore_snap_links(rule, rows, mirror=False):
+    rule.snap_links.clear()
+    for row in rows:
+        link = rule.snap_links.add()
+        for field in ("snap_controller", "snap_source"):
+            name = row.get(field, "")
+            setattr(link, field, _m_common.mirror_side_text(name) if mirror else name)
+            if not mirror and row.get(field + "_uid"):
+                setattr(link, field + "_uid", row[field + "_uid"])
+
+
 def serialize_bone_rule(rule):
     values = {}
     for prop in rule.bl_rna.properties:
         identifier = prop.identifier
+        if identifier == "snap_links":
+            values[identifier] = snap_link_values(rule)
+            continue
         if identifier == "switch_parents":
             values[identifier] = _m_common.serialize_switch_parent_options(rule)
             continue
@@ -58,6 +79,9 @@ def serialize_bone_rule_storage(rule):
     values = {}
     for prop in rule.bl_rna.properties:
         identifier = prop.identifier
+        if identifier == "snap_links":
+            values[identifier] = snap_link_values(rule, storage=True)
+            continue
         if identifier == "switch_parents":
             values[identifier] = _m_common.serialize_switch_parent_options(rule)
             continue
@@ -616,6 +640,9 @@ def apply_stored_bone_rule_values(
     deferred_shape_values = {}
     deferred_switch_parents = None
     for identifier, value in stored_values.items():
+        if identifier == "snap_links":
+            restore_snap_links(rule, value)
+            continue
         if identifier == "rna_type" or (
             identifier == "block_color" and not stored_values.get("is_collection_block")
         ):
@@ -820,6 +847,9 @@ def load_bone_rules_from_meta(props, meta_obj):
         _m_common.IS_UPDATING_RULE_DEPENDENCIES = previous_dependency_state
 
     _m_rules.sync_rule_references(meta_obj, props.bone_rules)
+    if props.meta_object == meta_obj:
+        from . import snap_mapping
+        snap_mapping.migrate(meta_obj, props.rig_object, props.bone_rules)
     _m_common.RULE_SYNC_SIGNATURES[meta_obj.data.as_pointer()] = _m_handlers.rule_sync_signature(
         meta_obj, props.bone_rules,
     )

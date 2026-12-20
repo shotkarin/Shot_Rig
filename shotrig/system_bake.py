@@ -9,7 +9,7 @@ from math import tau
 import bpy
 from mathutils import Euler, Quaternion, Vector
 
-from . import animation, common, dynamics, posing, visibility
+from . import animation, common, dynamics, posing, snap_mapping, visibility
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,7 @@ class Chain:
     followers: tuple
     org_names: tuple
     controls: tuple
+    shared: dict
 
 
 def plan_chains(context, rig, meta, rules, target, rule_index, selected):
@@ -34,15 +35,18 @@ def plan_chains(context, rig, meta, rules, target, rule_index, selected):
         key = visibility.ik_fk_property_key(rule)
         if not (chain and controls and key in rig):
             continue
+        shared = (posing.shared_snap_controls(rig, rules, followers, rule)
+                  if target in {"FK", "IK"} and rule.fk and rule.ik else {})
         if selected is not None:
             # A user animating in IK normally has an IK control selected, not
             # one of the hidden FK controls. Select complete chains in either mode.
-            if not any(control.name in selected for system in ("FK", "IK", "SPL")
+            if not any(bone.name in selected for bone in shared) and not any(
+                       control.name in selected for system in ("FK", "IK", "SPL")
                        if posing.rule_supports_system(rule, system)
                        for control in posing.target_system_pose_bones(context, rig, meta, rule, rules, system)):
                 continue
         org_names = posing.org_segment_names_for_sources(rig, [*chain, *followers])
-        result.setdefault(key, Chain(rule, tuple(chain), tuple(followers), tuple(org_names), tuple(controls)))
+        result.setdefault(key, Chain(rule, tuple(chain), tuple(followers), tuple(org_names), tuple(controls), shared))
     # Match parents before downstream blocks even if the UI order was changed.
     return sorted(result.values(), key=lambda plan: len(rig.data.bones[plan.org_names[0]].parent_recursive)
                   if plan.org_names and plan.org_names[0] in rig.data.bones else 0)
@@ -73,7 +77,7 @@ def continuous_rotation(values, previous, mode):
     return tuple(compatible)
 
 
-def match_chain(context, rig, meta, plan, target, desired):
+def match_chain(context, rig, meta, plan, target, desired, *, rotations=True):
     source = posing.current_chain_system(rig, plan.rule)
     if source == target:
         value = posing.system_value_for_rule(plan.rule, target)
@@ -86,9 +90,14 @@ def match_chain(context, rig, meta, plan, target, desired):
             return None
         posing.set_bake_system_value(context, rig, plan.rule, posing.system_value_for_rule(plan.rule, target))
         return [*changed, *posing.snap_follow_controls(context, rig, common.SPL_PREFIX, plan.followers, desired)]
+    if (source == "FK" and target == "IK" and snap_mapping.for_system(rig, plan.rule)
+            and posing._reuse_matching_ik(context, rig, plan.rule, plan.bones, plan.followers,
+                                         desired, plan.shared if rotations else {}, baking=True)):
+        return plan.controls
     return posing.SHOTRIG_OT_snap_ik_fk.match_pose(
         context, rig, plan.rule, plan.bones, plan.followers, desired,
         "IK_TO_FK" if target == "FK" else "FK_TO_IK", source, target, baking=True,
+        shared=plan.shared if rotations and source in {"FK", "IK"} else None,
     )
 
 
@@ -97,6 +106,9 @@ def sample_frames(context, rig, meta, plans, target, frames, guards, channels, e
     system_keys = {visibility.ik_fk_property_key(plan.rule) for plan in plans}
     property_keys = tuple(sorted(system_keys | set(extra_keys)))
     controls = {bone.name: bone for plan in plans for bone in plan.controls}
+    shared = {bone.name: bone for plan in plans for bone in plan.shared if "ROTATION" in channels}
+    rotation_only = shared.keys() - controls.keys()
+    controls.update(shared)
     helpers = {}
     if target == "FK" and dynamics.is_baked(rig, "FK"):
         helpers = {bone.get("shot_rig_dynamic_input"): rig.pose.bones[bone.name]
@@ -114,6 +126,8 @@ def sample_frames(context, rig, meta, plans, target, frames, guards, channels, e
         values = {posing.id_property_data_path(key): (key, (value,)) for key, value in properties.items()}
         for name, bone in controls.items():
             for path, channel in (("location", "LOCATION"), (rotation_channel(bone), "ROTATION"), ("scale", "SCALE")):
+                if name in rotation_only and channel != "ROTATION":
+                    continue
                 if name in helper_names and channel == "SCALE":
                     continue
                 if name in helper_names or channel in channels or (target == "FK" and channel == "SCALE"):
@@ -143,7 +157,7 @@ def sample_frames(context, rig, meta, plans, target, frames, guards, channels, e
                             helper.location = (0., 0., 0.)
                             helper.rotation_quaternion = (1., 0., 0., 0.)
                     context.view_layer.update()
-                changed = match_chain(context, rig, meta, plan, target, desired)
+                changed = match_chain(context, rig, meta, plan, target, desired, rotations="ROTATION" in channels)
                 if not changed:
                     raise ValueError(f"{plan.rule.bone_name}: could not match {target} on frame {frame}.")
             for plan in plans:
