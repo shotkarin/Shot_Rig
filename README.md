@@ -1,6 +1,12 @@
 <h1><img src="docs/manual/img/shot-karin.png" width="64" height="64" align="absmiddle" alt=""> Shot_Rig</h1>
 
-Shot_Rig turns an existing Blender armature into an animation rig. Choose **FK**, **IK**, **Spline IK** or **Tweak** controls for each chain, preview dynamic motion as you animate, and use **Shot_Retarget** to transfer or bake a performance. Export multiple clips on a separate FBX skeleton containing only **Root** and **DEF** bones.
+**Shot_Rig is a procedural, modular auto-rigging and animation toolkit for Blender.**
+
+Use **Bone Blocks** to choose **FK**, **IK**, **Spline IK** or **Tweak** controls for each chain of an existing armature. Shot_Rig generates the rig from those settings. You can then add dynamics, retarget motion and export multiple clips on one skeleton. The FBX export skeleton contains only **Root** and **DEF** bones.
+
+**Shot_Rig — процедурный модульный авториг и инструментарий для анимации в Blender.**
+
+В **Bone Blocks** выберите для каждой цепочки существующего скелета нужные контроллеры: **FK**, **IK**, **Spline IK** или **Tweak**. Shot_Rig создаст риг по этим настройкам. Затем можно добавить динамику, перенести движение с другого скелета и экспортировать несколько анимаций на одном скелете. В экспортный скелет FBX входят только **Root** и кости **DEF**.
 
 **0.73.2** · Blender 5.2.0 minimum · Tested with 5.3.1
 

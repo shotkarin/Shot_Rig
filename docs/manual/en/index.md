@@ -2,7 +2,9 @@
 
 **Shot_Rig 0.73.2 · Blender 5.2.0+**
 
-Shot_Rig creates controls for an existing Blender armature. Choose **FK**, **IK**, **Spline IK** or **Tweak** for each chain, add dynamics and export multiple clips on one skeleton.
+**Shot_Rig is a procedural, modular auto-rigging and animation toolkit for Blender.**
+
+Use **Bone Blocks** to choose **FK**, **IK**, **Spline IK** or **Tweak** controls for each chain of an existing armature. Shot_Rig generates the rig from those settings. You can then add dynamics, retarget motion and export multiple clips on one skeleton.
 
 Press **N** in the 3D Viewport to open the sidebar. Use **Shot_Rig** to build the rig and pose the character. Use **Shot_Retarget** to transfer motion, bake animation and prepare clips for export.
 
