@@ -166,6 +166,14 @@ def _playable_curves(action, slot):
                 yield curve
 
 
+def slot_bounds(action, slot):
+    frames = [frame for curve in _playable_curves(action, slot)
+              if curve.keyframe_points or curve.sampled_points for frame in curve.range()]
+    if frames:
+        return math.floor(min(frames)), math.ceil(max(frames))
+    return None
+
+
 def target_animation_bounds(target_obj):
     frames = []
     animation_data = (
@@ -179,9 +187,7 @@ def target_animation_bounds(target_obj):
     if action and not solo and animation_data.action_influence > 0:
         slot = getattr(animation_data, "action_slot", None)
         if slot and not animation_data.use_tweak_mode:
-            for fcurve in _playable_curves(action, slot):
-                if fcurve.keyframe_points or fcurve.sampled_points:
-                    frames.extend(fcurve.range())
+            frames.extend(slot_bounds(action, slot) or ())
     for track in tracks:
         if track.mute or (solo and not track.is_solo):
             continue

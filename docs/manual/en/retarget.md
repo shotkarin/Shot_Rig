@@ -12,7 +12,7 @@ If the motion is already on your **RIG**, start with **RIG Controls Bake**. Use 
 | [Key a group of controls](bake.md) | **CTRL** or **Tweak & BB** |
 | [Bake dynamics](bake-dynamics.md) | **FK** for **FK Dynamics**, **Tweak & BB** for **Tweak Dynamics** |
 | [Transfer motion from another skeleton](transfer.md) | **TARGET → Auto Retarget → Bake Retarget** |
-| [Prepare the first animation or add another](rig-export.md) | **Create Preview** or **Add Animation** |
+| [Prepare the first animation or add another](rig-export.md) | **Add EXPORT** or **Add Animation to EXPORT** |
 
 ## Switch between armatures
 

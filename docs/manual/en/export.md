@@ -2,7 +2,7 @@
 
 ## One animation
 
-Select the generated **RIG** in Object or Pose Mode. Choose **File → Export → Shot_Rig (.fbx)**. Set **Start**, **End** and **Export Scale**. Direct export removes its temporary scene copies. Use [Shot_Retarget](retarget.md) → [Create Preview](clips.md) for a persistent copy.
+Select the generated **RIG** in Object or Pose Mode. Choose **File → Export → Shot_Rig (.fbx)**. Set **Start**, **End** and **Export Scale**. Direct export removes its temporary scene copies. Use [Shot_Retarget](retarget.md) → [Add EXPORT](clips.md) for a persistent copy.
 
 The skeleton contains only the **DEF** hierarchy. **Root** movement goes into upper **DEF** bones, not a separate root-motion track. Animated movement of the armature object can still produce object tracks. There are no animator controls or extra B-Bone segment bones.
 
@@ -18,21 +18,21 @@ If you prepare a rig first, choose correction **before** preparing it. Compare t
 
 ## Shape Keys and Preserve Volume
 
-Relative **Shape Keys** transfer even when correction is off. **Shot_Rig** samples their evaluated values for each frame of the export rig's **Action**. A driver controls each shape on the prepared mesh. FBX receives the animation curves. **Add Animation** reuses the same shapes across animations. Run **Create Preview** again if you change the set of shapes or their geometry.
+Relative **Shape Keys** transfer even when correction is off. **Shot_Rig** samples their evaluated values for each frame of the export rig's **Action**. A driver controls each shape on the prepared mesh. FBX receives the animation curves. **Add Animation to EXPORT** reuses the same shapes across animations. Run **Add EXPORT** again if you change the set of shapes or their geometry.
 
 Leave **Preserve Volume** enabled on the source. The export copy uses linear skinning. If elbows, knees or twists lose volume, enable **Automatic Mesh Correction**. It compares both deformations with the original shapes active and adds separate **SRC-** correctives.
 
 ## What happens to modifiers?
 
-Both options are available in **Shot_Retarget → Export Preview** and in the FBX export dialog with **Include Meshes**. Both default to off.
+Both options are available in **Shot_Retarget → EXPORT Preview** and in the FBX export dialog with **Include Meshes**. Both default to off.
 
 **Apply Modifiers** changes the geometry of the export copy. Shot_Rig evaluates the base mesh and each relative shape separately without freezing the **Armature** pose. It uses viewport-enabled **Subdivision Surface**, **Smooth** and **Multires** at viewport rather than render levels. More vertices mean more data for skin weights and each shape. For modifiers after **Armature**, enable **Automatic Mesh Correction**: subdividing before and after bending gives different results.
 
 - With this option off, FBX receives the base mesh. An active **Mirror** before **Armature** is always baked to keep both sides. If the stack before **Armature** includes both **Mirror** and another active geometry modifier, enable **Apply Modifiers**.
 - **Mirror** after **Armature**, adaptive subdivision and animated modifier settings are unsupported. If applying the stack changes topology between shapes, the mesh is skipped. Check **Info**.
-- Choose the mode before **Create Preview**. **Add Animation** reuses the prepared mode. To change the geometry, prepare a new **EXPORT** from the original **RIG**.
+- Choose the mode before **Add EXPORT**. **Add Animation to EXPORT** reuses the prepared mode. To change the geometry, prepare a new **EXPORT** from the original **RIG**.
 
-**Preserve Modifier Settings** embeds modifier order, names and supported settings captured at preparation time in the FBX itself. No sidecar is required. You can toggle this when exporting an existing **EXPORT**. For older copies without a snapshot, run **Create Preview** again.
+**Preserve Modifier Settings** embeds modifier order, names and supported settings captured at preparation time in the FBX itself. No sidecar is required. You can toggle this when exporting an existing **EXPORT**. For older copies without a snapshot, run **Add EXPORT** again.
 
 **File → Import → Shot_Rig (.fbx)** enables **Restore Modifier Settings** by default. Baked modifiers return disabled in both viewport and render. Enabling them would apply the effect twice. Turn restoration off to inspect the actual FBX geometry. Standard FBX import does not rebuild the Shot_Rig stack.
 
@@ -41,7 +41,7 @@ Both options are available in **Shot_Retarget → Export Preview** and in the FB
 
 ## Why does the FBX contain only a skeleton?
 
-**Include Meshes** adds only supported meshes. **Create Preview** uses the same checks. If **Info** reports **0 mesh copies**, work on a copy of the scene and prepare the rig again. Exporting an existing **EXPORT** rig does not look for meshes on the original **RIG**.
+**Include Meshes** adds only supported meshes. **Add EXPORT** uses the same checks. If **Info** reports **0 mesh copies**, work on a copy of the scene and prepare the rig again. Exporting an existing **EXPORT** rig does not look for meshes on the original **RIG**.
 
 1. Check **Info** for each skipped mesh and its reason. The mesh must be in the current **View Layer** with one viewport-enabled **Armature** pointing to the **RIG**. The **Multi Modifier** checkbox alone does not prevent export.
 2. Use **Vertex Groups** without a mask on **Armature** and turn off **Bone Envelopes**. Parent the mesh to the **RIG** object or leave it unparented.

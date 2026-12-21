@@ -27,7 +27,7 @@ class BakeLayout:
         return self
 
     def split(self, factor, **kwargs):
-        assert factor == 1/3
+        assert 0 < factor < 1
         return self
 
     def grid_flow(self, columns, **kwargs):
@@ -51,17 +51,19 @@ def assert_panel(addon, rig, names):
     addon.draw_retarget_bake(layout, rig)
     export = [name for op, name, _ in layout.buttons if op == "shot_rig.prepare_export_rig"]
     available = addon.rig_has_runtime_rules(rig) and any(b.use_deform and b.name.startswith("DEF-") for b in rig.data.bones)
-    assert export == (["Create Preview"] if available else [])
+    assert export == (["Add EXPORT"] if available else [])
     assert layout.boxes == 1 + int(available)
-    assert layout.labels == ["RIG Controls Bake" if names else "Retarget Bake"] + (["Export Preview"] if available else [])
+    assert layout.labels == ["RIG Controls Bake" if names else "Retarget Bake"] + (["EXPORT Preview"] if available else [])
     if available:
         assert [op for op, _, _ in layout.buttons[-2:]] == ["shot_rig.prepare_export_rig", "shot_rig.add_export_action"]
-    assert layout.props == [(rig, f"shot_rig_retarget_{key}") for key in ("only_selected", "frame_start", "frame_end")] + [(rig,"shot_rig_sync_length")] + (
-        [(rig, "shot_rig_export_target"), (rig, "shot_rig_export_shape_corrections"),
+    assert layout.props == [(rig, "shot_rig_retarget_only_selected"), (rig, "shot_rig_sync_length"),
+                            (rig, "shot_rig_retarget_frame_start"), (rig, "shot_rig_retarget_frame_end")] + (
+        [(rig, "shot_rig_export_target"), (rig, "shot_rig_export_action"), (rig, "shot_rig_export_slot"),
+         (rig, "shot_rig_export_shape_corrections"),
          (rig, "shot_rig_apply_modifiers"), (rig, "shot_rig_preserve_modifier_settings")] if available else [])
     actions = [name for op, name, _ in layout.buttons if op == "shot_rig.add_export_action"]
-    assert actions == (["Add Animation"] if available else [])
-    assert any(op == "shot_rig.sync_bake_range" and name == "Now" for op,name,_ in layout.buttons)
+    assert actions == (["Add Animation to EXPORT"] if available else [])
+    assert any(op == "shot_rig.sync_bake_range" and name == "" for op,name,_ in layout.buttons)
     for width in (280, 900):
         resized = BakeLayout()
         addon.draw_retarget_bake(resized, rig, width)

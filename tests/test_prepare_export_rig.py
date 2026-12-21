@@ -70,7 +70,7 @@ def main():
     assert not rig.shot_rig_export_shape_corrections
     rig.shot_rig_retarget_frame_start, rig.shot_rig_retarget_frame_end = 3, 9
     scene.frame_set(5, subframe=.25)
-    assert bpy.ops.ed.undo_push(message="Before Create Preview") == {"FINISHED"}
+    assert bpy.ops.ed.undo_push(message="Before Add EXPORT") == {"FINISHED"}
     assert bpy.ops.shot_rig.prepare_export_rig() == {"FINISHED"}, props.status_message
     assert context.mode == "POSE" and context.active_object == rig
     assert scene.frame_current == 5 and scene.frame_subframe == .25
@@ -152,7 +152,7 @@ def main():
     addon.select_active(context, output)
     assert not bpy.ops.shot_rig.prepare_export_rig.poll()
     source_name, export_name, corrected_name, corrected_mesh_name = rig.name, output.name, corrected.name, corrected_skin.name
-    assert bpy.ops.ed.undo_push(message="After Create Preview") == {"FINISHED"}
+    assert bpy.ops.ed.undo_push(message="After Add EXPORT") == {"FINISHED"}
     assert bpy.ops.ed.undo() == {"FINISHED"}
     assert bpy.data.objects.get(export_name) is None
     assert bpy.data.objects.get(corrected_name) is None

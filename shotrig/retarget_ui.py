@@ -376,38 +376,51 @@ def draw_retarget_bake(layout, rig_obj, width=640):
 
     box = layout.box()
     box.label(text="RIG Controls Bake" if buttons else "Retarget Bake", text_ctxt=_m_localization.CONTEXT)
-    compact = width < 440
-    split = box.grid_flow(row_major=True, columns=2, even_columns=True, align=True) if compact else box.split(factor=1/3, align=True)
+    compact = width < 520
+    line = box if compact else box.split(factor=0.49, align=True)
+    split = line.split(factor=0.5 if compact else 0.67, align=True)
     split.prop(rig_obj, "shot_rig_retarget_only_selected", text="Only Selected", text_ctxt=_m_localization.CONTEXT)
-    if compact:
-        split.prop(rig_obj, "shot_rig_sync_length", text="Sync Length", text_ctxt=_m_localization.CONTEXT)
-    settings = (box if compact else split).grid_flow(row_major=True, columns=2, even_columns=True, align=True)
+    split.prop(rig_obj, "shot_rig_sync_length", text="Sync Length", text_ctxt=_m_localization.CONTEXT)
+    controls = line.row(align=True)
+    settings = controls.split(factor=0.5, align=True)
     bounds = _m_retarget.bake_bounds(rig_obj) if rig_obj.shot_rig_sync_length else None
     for i, label in enumerate(("Start", "End")):
         if bounds:
             settings.label(text=f"{_m_localization.interface(label)}: {bounds[i]}", translate=False)
         else:
             settings.prop(rig_obj, "shot_rig_retarget_frame_" + label.lower(), text=label, text_ctxt=_m_localization.CONTEXT)
-    split = box if compact else box.split(factor=1/3, align=True)
-    if not compact:
-        split.prop(rig_obj, "shot_rig_sync_length", text="Sync Length", text_ctxt=_m_localization.CONTEXT)
-    split.operator("shot_rig.sync_bake_range", text="Now", text_ctxt=_m_localization.CONTEXT, icon="FILE_REFRESH")
+    controls.operator("shot_rig.sync_bake_range", text="", icon="FILE_REFRESH")
     if buttons:
         draw_control_buttons(box, buttons)
     if _m_storage.rig_has_runtime_rules(rig_obj) and any(
         bone.use_deform and bone.name.startswith(_m_common.DEF_PREFIX) for bone in rig_obj.data.bones
     ):
         box = layout.box()
-        box.label(text="Export Preview", text_ctxt=_m_localization.CONTEXT)
-        box.prop(rig_obj, "shot_rig_export_target", text="Export RIG", text_ctxt=_m_localization.CONTEXT)
-        options = box.grid_flow(row_major=True, columns=3 if width >= 760 else 1, even_columns=True, align=True)
-        options.prop(rig_obj, "shot_rig_export_shape_corrections",
-                    text=_m_common.EXPORT_MESH_CORRECTION_LABEL, text_ctxt=_m_localization.CONTEXT)
-        options.prop(rig_obj, "shot_rig_apply_modifiers")
-        options.prop(rig_obj, "shot_rig_preserve_modifier_settings")
-        export = box.grid_flow(row_major=True, columns=2 if width >= 365 else 1, even_columns=True, align=True)
-        export.operator("shot_rig.prepare_export_rig", text="Create Preview", text_ctxt=_m_localization.CONTEXT, icon="PREVIEW_RANGE")
-        export.operator("shot_rig.add_export_action", text="Add Animation", text_ctxt=_m_localization.CONTEXT, icon="ACTION")
+        try:
+            selected = _m_export_slots.preview_slot(rig_obj)
+        except ValueError:
+            selected = None  # The operator reports an ambiguous or missing Slot.
+        header = box.row(align=True)
+        header.label(text="EXPORT Preview", text_ctxt=_m_localization.CONTEXT)
+        if selected and rig_obj.shot_rig_sync_length:
+            export_bounds = _m_retarget.slot_bounds(rig_obj.shot_rig_export_action, selected)
+            if export_bounds:
+                header.label(text=f"{export_bounds[0]} – {export_bounds[1]}", translate=False)
+        export = box if width < 390 else box.split(factor=0.5, align=True)
+        export.operator("shot_rig.prepare_export_rig", text="Add EXPORT", text_ctxt=_m_localization.CONTEXT)
+        export.operator("shot_rig.add_export_action", text="Add Animation to EXPORT", text_ctxt=_m_localization.CONTEXT)
+        fields = box if compact else box.split(factor=0.5, align=True)
+        fields.prop(rig_obj, "shot_rig_export_target", text="", placeholder="EXPORT")
+        source = fields.split(factor=0.5, align=True)
+        source.prop(rig_obj, "shot_rig_export_action", text="", placeholder="Action")
+        slot = source.row(align=True)
+        slot.enabled = bool(rig_obj.shot_rig_export_action or rig_obj.shot_rig_export_slot)
+        slot.prop(rig_obj, "shot_rig_export_slot", text="", icon="ACTION_SLOT",
+                  placeholder=selected.name_display if selected else "Slot", translate=False)
+        box.prop(rig_obj, "shot_rig_export_shape_corrections",
+                 text=_m_common.EXPORT_MESH_CORRECTION_LABEL, text_ctxt=_m_localization.CONTEXT)
+        box.prop(rig_obj, "shot_rig_apply_modifiers")
+        box.prop(rig_obj, "shot_rig_preserve_modifier_settings")
 
 
 def draw_control_buttons(box, buttons):
@@ -635,6 +648,7 @@ def draw_combined_retarget_info(layout, context, meta_obj, rig_obj):
 
 # Runtime dependencies are imported after definitions to break import cycles.
 from . import common as _m_common
+from . import export_slots as _m_export_slots
 from . import pairing as _m_pairing
 from . import posing as _m_posing
 from . import retarget as _m_retarget

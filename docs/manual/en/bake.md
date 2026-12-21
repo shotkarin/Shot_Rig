@@ -2,9 +2,11 @@
 
 ## Frame range
 
-In **RIG Controls Bake**, set **Start** and **End**. Both frames are included. Click **Now** to fill in the range once or enable **Sync Length** to update it when you switch animations.
+In **RIG Controls Bake**, set **Start** and **End**. Both frames are included. Click the refresh icon next to **End** to fill in the range once or enable **Sync Length** to update it when you switch animations.
 
 The range includes the active Action slot and enabled NLA strips, accounting for scaling and repeats. If both the generated **RIG** and **TARGET** have animation, the **RIG** takes priority. To bake a different range, turn off **Sync Length** and set the bounds manually.
+
+**Action** and **Slot** in [EXPORT Preview](rig-export.md) affect only the two preview buttons. They do not change the animation used for control baking.
 
 ## Convert a sequence between systems
 

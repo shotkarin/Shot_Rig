@@ -287,7 +287,7 @@ def export_details(result, correct_mesh):
 
 class SHOTRIG_OT_prepare_export_rig(bpy.types.Operator):
     bl_idname = "shot_rig.prepare_export_rig"
-    bl_label = "Create Preview"
+    bl_label = "Add EXPORT"
     bl_translation_context = localization.CONTEXT
     bl_description = "Preview the baked DEF animation and meshes in the scene without writing an FBX file"
     bl_options = {"UNDO"}
@@ -298,12 +298,12 @@ class SHOTRIG_OT_prepare_export_rig(bpy.types.Operator):
 
     def execute(self, context):
         rig = export_source(context)
-        start, end = posing.retarget_frame_range(context, rig)
         try:
-            correction = rig.shot_rig_export_shape_corrections
-            result = prepare_export_rig(context, rig, start, end, correct_mesh=correction,
-                                        apply_modifiers=rig.shot_rig_apply_modifiers)
-        except (RuntimeError, ValueError, np.linalg.LinAlgError) as error:
+            with export_slots.preview_source(context, rig) as (start, end):
+                correction = rig.shot_rig_export_shape_corrections
+                result = prepare_export_rig(context, rig, start, end, correct_mesh=correction,
+                                            apply_modifiers=rig.shot_rig_apply_modifiers)
+        except (RuntimeError, ValueError, TypeError, np.linalg.LinAlgError) as error:
             message = f"Export rig could not be prepared: {error}"
             common.set_status(context, message, True)
             retarget.set_retarget_status(rig, message, True)

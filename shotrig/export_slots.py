@@ -3,12 +3,13 @@
 
 """Named clips on a shared export skeleton and its corrective meshes."""
 
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
+import re
 
 import bpy
 import numpy as np
 
-from . import animation, common, export_skin, localization, posing, retarget
+from . import animation, common, dynamics, export_skin, localization, posing, retarget
 
 CORRECTION = "shot_rig_export_correction"
 SOURCE_MESH = "shot_rig_export_mesh"
@@ -38,6 +39,104 @@ def assign_clip(anim, action, slot):
     anim.action = action
     if action:
         anim.action_slot = slot
+
+
+def source_action_poll(rig, action):
+    return any(slot.target_id_type == 'OBJECT' for slot in action.slots)
+
+
+def source_action_changed(rig, _context):
+    rig.shot_rig_export_slot = ""
+
+
+def source_slot_search(rig, _context, _edit_text):
+    action = rig.shot_rig_export_action
+    return [s.name_display for s in action.slots if s.target_id_type == 'OBJECT'] if action else []
+
+
+def preview_slot(rig):
+    action, name = rig.shot_rig_export_action, rig.shot_rig_export_slot
+    if not action:
+        if name:
+            raise ValueError("Choose an Action before choosing a Slot.")
+        return None
+    slots = [s for s in action.slots if s.target_id_type == 'OBJECT']
+    if name:
+        for slot in slots:
+            if slot.name_display == name:
+                return slot
+        raise ValueError("The chosen Slot is missing or incompatible. Select a Slot again.")
+    if not slots:
+        raise ValueError("The chosen Action has no object Slot.")
+    anim = rig.animation_data
+    if anim and anim.action == action and anim.action_slot in slots:
+        return anim.action_slot
+    if len(slots) == 1:
+        return slots[0]
+    raise ValueError("This Action has several object slots. Choose a Slot.")
+
+
+def _save_channels(rig, action, slot, restore):
+    # Switching back only restores channels keyed by the original Action.
+    # Also restore sparse pose, object and custom-property channels.
+    seen = set()
+    for curve in retarget._playable_curves(action, slot):
+        path = curve.data_path
+        if path in seen:
+            continue
+        try:
+            value = rig.path_resolve(path)
+        except ValueError:
+            continue
+        if hasattr(value, '__len__') and not isinstance(value, str):
+            value = tuple(value)
+        custom = re.search(r'\["((?:[^"\\]|\\.)*)"\]$', path)
+        if custom:
+            owner_path = path[:custom.start()]
+            owner = rig.path_resolve(owner_path) if owner_path else rig
+            restore.callback(owner.__setitem__, bpy.utils.unescape_identifier(custom[1]), value)
+        else:
+            owner_path, _, prop = path.rpartition(".")
+            owner = rig.path_resolve(owner_path) if owner_path else rig
+            if not prop.isidentifier() or owner.is_property_readonly(prop):
+                continue
+            restore.callback(setattr, owner, prop, value)
+        seen.add(path)
+    if not seen:
+        raise ValueError("The chosen Slot has no playable channels on this RIG.")
+
+
+@contextmanager
+def preview_source(context, rig):
+    """Evaluate an explicitly chosen source without editing the working animation."""
+    slot = preview_slot(rig)
+    if slot is None:
+        yield posing.retarget_frame_range(context, rig)
+        return
+    action = rig.shot_rig_export_action
+    if any(action in obj[ACTIONS].values() for obj in context.scene.objects if ACTIONS in obj):
+        raise ValueError("Choose a source Action, not a baked EXPORT Action.")
+    original = rig.animation_data
+    if original and original.use_tweak_mode:
+        raise ValueError("Exit NLA Tweak Mode on the RIG first.")
+    scene = context.scene
+    frame, subframe = scene.frame_current, scene.frame_subframe
+    with ExitStack() as restore:
+        _save_channels(rig, action, slot, restore)
+        restore.callback(scene.frame_set, frame, subframe=subframe)
+        restore.callback(dynamics.restart, rig)
+        anim = rig.animation_data_create()
+        if original is None:
+            restore.callback(rig.animation_data_clear)
+        else:
+            for prop in ("last_slot_identifier", "use_nla", "action_blend_type", "action_influence"):
+                restore.callback(setattr, anim, prop, getattr(anim, prop))
+            restore.callback(assign_clip, anim, anim.action, anim.action_slot)
+        anim.use_nla = False
+        anim.action_blend_type = 'REPLACE'
+        anim.action_influence = 1.0
+        assign_clip(anim, action, slot)
+        yield posing.retarget_frame_range(context, rig)
 
 
 def export_clips(output):
@@ -74,7 +173,7 @@ def _split_legacy_actions(output, undo):
     # Copy first: old files must remain usable if any validation or bake fails.
     clips = export_clips(output)
     if CORRECTION not in output or not clips:
-        raise ValueError("Use Create Preview first.")
+        raise ValueError("Use Add EXPORT first.")
     output[ACTIONS] = {}
     undo.callback(output.__delitem__, ACTIONS)
     for i, (action, slot) in enumerate(clips):
@@ -109,7 +208,7 @@ def target_for(context, rig):
         return selected
     targets = [obj for obj in context.scene.objects if target_poll(rig, obj)]
     if not targets:
-        raise ValueError("Use Create Preview first.")
+        raise ValueError("Use Add EXPORT first.")
     if len(targets) > 1:
         raise ValueError("Select the export rig that should receive this animation.")
     return targets[0]
@@ -144,13 +243,13 @@ def check_target(output, bones):
         if action.library or action.users > expected:
             raise ValueError("Choose an editable export Action used by one rig.")
     if len(output.data.bones) != len(bones):
-        raise ValueError("Skeleton changed. Use Create Preview again.")
+        raise ValueError("Skeleton changed. Use Add EXPORT again.")
     for name, spec in bones.items():
         bone = output.data.bones.get(name)
         if (not bone or (bone.parent.name if bone.parent else None) != spec.parent
                 or abs(bone.length - spec.length) > 1e-5
                 or not np.allclose(bone.matrix_local, spec.rest, atol=1e-5, rtol=1e-6)):
-            raise ValueError("Skeleton changed. Use Create Preview again.")
+            raise ValueError("Skeleton changed. Use Add EXPORT again.")
 
 
 def _copy_curve(curve, owner, path, undo):
@@ -245,24 +344,24 @@ def _pair_meshes(context, output, batch):
     targets = {mesh.get(SOURCE_MESH): mesh for mesh in meshes}
     if (batch.missing_shapes or len(meshes) != len(targets)
             or set(targets) != {mesh[SOURCE_MESH] for mesh in batch.meshes}):
-        raise ValueError("Export meshes changed. Use Create Preview again.")
+        raise ValueError("Export meshes changed. Use Add EXPORT again.")
     pairs = []
     for source in batch.meshes:
         dest = targets[source[SOURCE_MESH]]
         if (dest.data.users != 1 or len(dest.data.vertices) != len(source.data.vertices)
                 or not np.allclose(_coordinates(dest.data.vertices), _coordinates(source.data.vertices),
                                    atol=1e-6, rtol=1e-6)):
-            raise ValueError("Export meshes changed. Use Create Preview again.")
+            raise ValueError("Export meshes changed. Use Add EXPORT again.")
         count = source.get(export_skin.SOURCE_KEYS, 0)
         if count != dest.get(export_skin.SOURCE_KEYS, 0):
-            raise ValueError("Export meshes changed. Use Create Preview again.")
+            raise ValueError("Export meshes changed. Use Add EXPORT again.")
         if count:
             keys = dest.data.shape_keys
             if not keys or len(keys.key_blocks) <= count:
-                raise ValueError("Export meshes changed. Use Create Preview again.")
+                raise ValueError("Export meshes changed. Use Add EXPORT again.")
             for a, b in zip(source.data.shape_keys.key_blocks[1:count+1], keys.key_blocks[1:count+1]):
                 if a.name != b.name or not np.allclose(_coordinates(a.data), _coordinates(b.data), atol=1e-6, rtol=1e-6):
-                    raise ValueError("Export meshes changed. Use Create Preview again.")
+                    raise ValueError("Export meshes changed. Use Add EXPORT again.")
         pairs.append((source, dest))
     return pairs
 
@@ -435,9 +534,9 @@ def bake_export_action(context, rig, output, start, end):
 
 class SHOTRIG_OT_add_export_action(bpy.types.Operator):
     bl_idname = "shot_rig.add_export_action"
-    bl_label = "Add Animation"
+    bl_label = "Add Animation to EXPORT"
     bl_translation_context = localization.CONTEXT
-    bl_description = "Bake the evaluated pose including NLA. A matching export Action and its corrective shapes are replaced without confirmation"
+    bl_description = "Add the selected Action or current RIG animation to EXPORT. Matching animations and corrective shapes are replaced without confirmation"
     bl_options = {"UNDO"}
 
     @classmethod
@@ -450,7 +549,8 @@ class SHOTRIG_OT_add_export_action(bpy.types.Operator):
         rig = export_source(context)
         try:
             output = target_for(context, rig)
-            clip, updated = bake_export_action(context, rig, output, *posing.retarget_frame_range(context, rig))
+            with preview_source(context, rig) as bounds:
+                clip, updated = bake_export_action(context, rig, output, *bounds)
         except (ValueError, RuntimeError, TypeError, KeyError, np.linalg.LinAlgError) as error:
             message = f"Export Action was not baked: {error}"
             common.set_status(context, message, True)

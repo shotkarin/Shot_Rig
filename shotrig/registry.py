@@ -360,9 +360,20 @@ def register():
         override={"LIBRARY_OVERRIDABLE"},
     )
     bpy.types.Object.shot_rig_export_target = bpy.props.PointerProperty(
-        type=bpy.types.Object, name="Export RIG", poll=_m_export_slots.target_poll,
+        type=bpy.types.Object, name="EXPORT", poll=_m_export_slots.target_poll,
         description="Select the prepared rig to receive Actions. A single matching rig is found automatically",
         translation_context=_m_localization.CONTEXT, options=set(),
+    )
+    bpy.types.Object.shot_rig_export_action = bpy.props.PointerProperty(
+        type=bpy.types.Action, name="Action", poll=_m_export_slots.source_action_poll,
+        description="Bake this Action alone, or leave empty to use the current RIG animation including NLA",
+        translation_context=_m_localization.CONTEXT, options=set(), override={"LIBRARY_OVERRIDABLE"},
+        update=_m_export_slots.source_action_changed,
+    )
+    bpy.types.Object.shot_rig_export_slot = bpy.props.StringProperty(
+        name="Slot", search=_m_export_slots.source_slot_search,
+        description="Choose the source Slot. If empty, use the active or only object Slot of the chosen Action",
+        translation_context=_m_localization.CONTEXT, options=set(), override={"LIBRARY_OVERRIDABLE"},
     )
     bpy.types.Object.shot_rig_apply_modifiers = bpy.props.BoolProperty(
         name="Apply Modifiers", description=_m_common.APPLY_MODIFIERS_TIP,
@@ -573,6 +584,8 @@ def unregister():
     del bpy.types.Object.shot_rig_apply_modifiers
     del bpy.types.Object.shot_rig_preserve_modifier_settings
     del bpy.types.Object.shot_rig_export_target
+    del bpy.types.Object.shot_rig_export_action
+    del bpy.types.Object.shot_rig_export_slot
     del bpy.types.Object.shot_rig_retarget_frame_end
     del bpy.types.Object.shot_rig_sync_length
     del bpy.types.Object.shot_rig_retarget_frame_start
