@@ -1,6 +1,8 @@
 # Getting started with Shot_Rig
 
-**Shot_Rig 0.75.0 · Blender 5.2.0+**
+**Shot_Rig 0.75.1 · Blender 5.2.0+**
+
+This manual covers the development version. **Download** opens the latest published release.
 
 **Shot_Rig is a procedural, modular auto-rigging and animation toolkit for Blender.**
 

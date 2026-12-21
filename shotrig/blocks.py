@@ -1041,12 +1041,12 @@ class ShotRigBoneRule(bpy.types.PropertyGroup):
     dynamics_collision: bpy.props.BoolProperty(
         name="Collision", default=False, options=set(),
         translation_context=_m_localization.CONTEXT,
-        description="Keep dynamic FK links outside meshes in the selected collection",
+        description="Keep dynamic FK links outside collision meshes",
     )
     dynamics_collection: bpy.props.StringProperty(
         name="Collection", default="", options=set(),
         translation_context=_m_localization.CONTEXT,
-        description="Use evaluated meshes in this collection and its children. Exclude meshes driven by the dynamic links",
+        description="Use meshes in this collection and its children. Leave empty for meshes with Blender Collision enabled in the view layer",
     )
     dynamics_radius: bpy.props.FloatProperty(
         name="Radius", default=.01, min=0., soft_max=.1, precision=4,
@@ -1224,7 +1224,7 @@ class ShotRigBoneRule(bpy.types.PropertyGroup):
     tweak_collection: bpy.props.StringProperty(
         name="Collection", default="", options=set(),
         translation_context=_m_localization.CONTEXT,
-        description="Use evaluated meshes in this collection and its children. Exclude meshes driven by the dynamic links",
+        description="Use meshes in this collection and its children. Leave empty for meshes with Blender Collision enabled in the view layer",
     )
     tweak_radius: bpy.props.FloatProperty(
         name="Radius", default=.01, min=0., soft_max=.1, precision=4,

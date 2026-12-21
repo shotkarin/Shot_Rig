@@ -11,7 +11,7 @@ import zlib
 bl_info = {
     "name": "Shot_Rig",
     "author": "shot_karin",
-    "version": (0, 75, 0),
+    "version": (0, 75, 1),
     "blender": (5, 2, 0),
     "location": "View3D > Sidebar > Shot_Rig",
     "description": (

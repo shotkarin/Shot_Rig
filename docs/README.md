@@ -1,4 +1,4 @@
-# Shot_Rig 0.75.0
+# Shot_Rig 0.75.1
 
 **Blender 5.2.0 or later.** Tested in Blender 5.3.1.
 
@@ -16,13 +16,17 @@ Choose **Deform** and **FK** for a first test. Add **IK** for a bent chain with 
 - **Keep RIG Overrides** protects constraints, bone display and collections, and weights. Set IK goal parents in **Snap Mapping**.
 - **Shot_Retarget** maps motion from **TARGET**, bakes controls and prepares export copies.
 - **File → Export → Shot_Rig (.fbx)** exports **DEF** under a static **Root**. Use **Include Meshes** with **Automatic Mesh Correction** when the mesh needs bend or stretch corrections.
-- **Add Export Action** replaces matching animations without asking. Keep a backup before rebuilding or replacing animations.
+- **Add Animation** replaces matching animations without asking. Keep a backup before rebuilding or replacing animations.
 
 ## Dynamic chains
 
 Use **FK Dynamics** for a chain of FK controls or **Tweak Dynamics** for the joints along a subdivided bone. Preview the motion during playback, animate **Influence** on **RIG** and use **Collision** to keep links outside moving meshes. Under **Force Fields**, set a response above zero to choose a field collection independently of the collision meshes. Use **Regenerate RIG** to apply setting changes. Adding the FK mechanism requires **Generate RIG**.
 
 To record both systems, turn off **Only Selected** in **Shot_Retarget → RIG Controls Bake**. Click **FK**, leave the resulting Action active and click **Tweak & BB** for the same range. To edit live motion again, switch back to the original Action. Removing keys from a baked Action does not re-enable the simulation.
+
+## Changes in 0.75.1
+
+FK and Tweak Dynamics now use active Blender Collision meshes when Collection is empty. Shot_Retarget aligns the bake controls and groups Create Preview and Add Animation under Export Preview.
 
 ## Changes in 0.75.0
 

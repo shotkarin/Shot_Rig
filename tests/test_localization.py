@@ -32,7 +32,7 @@ def main():
         assert localization.interface("IK") == "IK"
         assert localization.interface("IK Stretch") == "Растяжение IK"
         assert localization.interface("IK Rotation") == "Вращение IK"
-        assert localization.interface("Add Export Action") == "Добавить Анимацию Экспорта"
+        assert localization.interface("Add Animation") == "Добавить анимацию"
         assert localization.interface("All Export Actions") == "Все Анимации Экспорта"
         assert "без подтверждения" in localization.tooltip(bpy.ops.shot_rig.add_export_action.get_rna_type().description)
         assert "NLA" in localization.tooltip(bpy.ops.shot_rig.sync_bake_range.get_rna_type().description)

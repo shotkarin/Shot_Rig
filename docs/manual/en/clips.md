@@ -10,11 +10,11 @@ The range includes the active Action slot and enabled NLA strips, accounting for
 
 ## Prepare the animations
 
-1. **First animation.** On the working **RIG**, select an Action and check the frame range. Enable **Automatic Mesh Correction** if needed. Click **Prepare Export Rig** to create an **EXPORT** skeleton with the first animation and copies of supported meshes.
-2. **Additional animations.** On the same **RIG**, select the next Action, check its range and click **Add Export Action**. Repeat for each animation. If the scene has multiple export skeletons, select the destination in **Export Rig**. New animations use its correction and modifier settings.
+1. **First animation.** On the working **RIG**, select an Action and check the frame range. Enable **Automatic Mesh Correction** if needed. Click **Create Preview** to create an **EXPORT** skeleton with the first animation and copies of supported meshes.
+2. **Additional animations.** On the same **RIG**, select the next Action, check its range and click **Add Animation**. Repeat for each animation. If the scene has multiple export skeletons, select the destination in **Export RIG**. New animations use its correction and modifier settings.
 
 !!! warning "Overwrite without confirmation"
-    If an animation with the same name already exists, **Add Export Action** replaces its animation keys and corrective shapes. Give the new animation a different name to keep both versions.
+    If an animation with the same name already exists, **Add Animation** replaces its animation keys and corrective shapes. Give the new animation a different name to keep both versions.
 
 ## Export to FBX
 

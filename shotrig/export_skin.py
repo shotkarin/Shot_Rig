@@ -294,7 +294,7 @@ def bind_shapes(item, output, frames):
     item.copy[SOURCE_KEYS] = len(keys.key_blocks) - 1
     action = output.animation_data.action
     for block, samples in zip(keys.key_blocks[1:], zip(*item.shape_samples), strict=True):
-        # Stable across Add Export Action and independent of Blender's .001 suffixes.
+        # Stable across Add Animation and independent of Blender's .001 suffixes.
         identity = (item.source.name + "\0" + block.name).encode()
         prop = "shot_rig_morph_" + blake2s(identity, digest_size=12).hexdigest()
         output[prop] = float(samples[0])

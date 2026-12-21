@@ -111,6 +111,21 @@ for active in (True, False, True):
     print("Contact", active, x)
     assert x > .075 if active else abs(x) < .001
 
+# No filter: only meshes with Blender physics Collision participate.
+rule.tweak_collection = ""
+rig = generate(True)
+ctx.scene.frame_set(3)
+assert abs(evaluate()["Tweak-Hair.003"].head.x) < .001
+physics = wall.modifiers.new("Physics", "COLLISION")
+ctx.scene.frame_set(4)
+assert evaluate()["Tweak-Hair.003"].head.x > .075
+assert wall.session_uid in dyn._states[rig.session_uid].contacts.cache
+physics.show_viewport = False
+ctx.view_layer.update()
+assert wall.session_uid not in dyn._states[rig.session_uid].contacts.cache
+wall.modifiers.remove(physics)
+rule.tweak_collection = group.name
+
 # Move the collider only through skinning, never by animating the object.
 addon.switch_to_object_mode(ctx)
 addon.select_active(ctx, meta)

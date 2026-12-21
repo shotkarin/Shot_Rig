@@ -2077,9 +2077,10 @@ def draw_active_bone_rule(layout, context, props, rule):
         if getattr(rule, prefix + "_collision"):
             collection_row = layout.row(align=True)
             name = prefix + "_collection"
-            collection = bpy.data.collections.get(getattr(rule, name))
-            collection_row.alert = not collection or not any(
-                obj.type == "MESH" for obj in collection.all_objects)
+            group = getattr(rule, name)
+            collection = bpy.data.collections.get(group)
+            collection_row.alert = bool(group) and (not collection or not any(
+                obj.type == "MESH" for obj in collection.all_objects))
             _m_block_editing.draw_collision_collection(collection_row, rule, editor_bone, name)
             field(layout, prefix + "_radius")
 

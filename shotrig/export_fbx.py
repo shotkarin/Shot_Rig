@@ -63,7 +63,7 @@ def export_take(batch, slots, preserve=False):
     armature = batch.armature.data
     root = armature.bones.get(common.ROOT_BONE_NAME)
     if root is None or root.parent is not None:
-        raise ValueError("Skeleton changed. Use Prepare Export Rig again.")
+        raise ValueError("Skeleton changed. Use Create Preview again.")
     pose_position = armature.pose_position
     anim = batch.armature.animation_data
     previous = anim.action, anim.action_slot
@@ -72,7 +72,7 @@ def export_take(batch, slots, preserve=False):
     def named_takes(scene_data):
         wrappers = {obj.bdata: obj.key for obj in scene_data.objects}
         if root not in wrappers or batch.armature not in wrappers:
-            raise ValueError("Skeleton changed. Use Prepare Export Rig again.")
+            raise ValueError("Skeleton changed. Use Create Preview again.")
         stacks, animated = [], set()
         for action, slot, first, last in slots:
             export_slots.assign_clip(anim, action, slot)

@@ -259,6 +259,9 @@ def prepare_export_rig(context, rig, start, end, *, correct_mesh=False, include_
                 )
         destination = collection
         if persistent:
+            # Keep the same static parent as FBX without drawing a control
+            # that cannot be animated on this preview.
+            output.data.bones[common.ROOT_BONE_NAME].hide = True
             output[export_slots.CORRECTION] = correct_mesh
             output.shot_rig_apply_modifiers = apply_modifiers
             output.shot_rig_preserve_modifier_settings = rig.shot_rig_preserve_modifier_settings
@@ -291,9 +294,9 @@ def export_details(result, correct_mesh):
 
 class SHOTRIG_OT_prepare_export_rig(bpy.types.Operator):
     bl_idname = "shot_rig.prepare_export_rig"
-    bl_label = "Prepare Export Rig"
+    bl_label = "Create Preview"
     bl_translation_context = localization.CONTEXT
-    bl_description = "Bake DEF motion to a separate export rig with an unkeyed Root bone"
+    bl_description = "Preview the baked DEF animation and meshes in the scene without writing an FBX file"
     bl_options = {"UNDO"}
 
     @classmethod

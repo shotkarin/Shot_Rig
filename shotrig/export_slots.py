@@ -74,7 +74,7 @@ def _split_legacy_actions(output, undo):
     # Copy first: old files must remain usable if any validation or bake fails.
     clips = export_clips(output)
     if CORRECTION not in output or not clips:
-        raise ValueError("Use Prepare Export Rig first.")
+        raise ValueError("Use Create Preview first.")
     output[ACTIONS] = {}
     undo.callback(output.__delitem__, ACTIONS)
     for i, (action, slot) in enumerate(clips):
@@ -109,7 +109,7 @@ def target_for(context, rig):
         return selected
     targets = [obj for obj in context.scene.objects if target_poll(rig, obj)]
     if not targets:
-        raise ValueError("Use Prepare Export Rig first.")
+        raise ValueError("Use Create Preview first.")
     if len(targets) > 1:
         raise ValueError("Select the export rig that should receive this animation.")
     return targets[0]
@@ -144,13 +144,13 @@ def check_target(output, bones):
         if action.library or action.users > expected:
             raise ValueError("Choose an editable export Action used by one rig.")
     if len(output.data.bones) != len(bones):
-        raise ValueError("Skeleton changed. Use Prepare Export Rig again.")
+        raise ValueError("Skeleton changed. Use Create Preview again.")
     for name, spec in bones.items():
         bone = output.data.bones.get(name)
         if (not bone or (bone.parent.name if bone.parent else None) != spec.parent
                 or abs(bone.length - spec.length) > 1e-5
                 or not np.allclose(bone.matrix_local, spec.rest, atol=1e-5, rtol=1e-6)):
-            raise ValueError("Skeleton changed. Use Prepare Export Rig again.")
+            raise ValueError("Skeleton changed. Use Create Preview again.")
 
 
 def _copy_curve(curve, owner, path, undo):
@@ -245,24 +245,24 @@ def _pair_meshes(context, output, batch):
     targets = {mesh.get(SOURCE_MESH): mesh for mesh in meshes}
     if (batch.missing_shapes or len(meshes) != len(targets)
             or set(targets) != {mesh[SOURCE_MESH] for mesh in batch.meshes}):
-        raise ValueError("Export meshes changed. Use Prepare Export Rig again.")
+        raise ValueError("Export meshes changed. Use Create Preview again.")
     pairs = []
     for source in batch.meshes:
         dest = targets[source[SOURCE_MESH]]
         if (dest.data.users != 1 or len(dest.data.vertices) != len(source.data.vertices)
                 or not np.allclose(_coordinates(dest.data.vertices), _coordinates(source.data.vertices),
                                    atol=1e-6, rtol=1e-6)):
-            raise ValueError("Export meshes changed. Use Prepare Export Rig again.")
+            raise ValueError("Export meshes changed. Use Create Preview again.")
         count = source.get(export_skin.SOURCE_KEYS, 0)
         if count != dest.get(export_skin.SOURCE_KEYS, 0):
-            raise ValueError("Export meshes changed. Use Prepare Export Rig again.")
+            raise ValueError("Export meshes changed. Use Create Preview again.")
         if count:
             keys = dest.data.shape_keys
             if not keys or len(keys.key_blocks) <= count:
-                raise ValueError("Export meshes changed. Use Prepare Export Rig again.")
+                raise ValueError("Export meshes changed. Use Create Preview again.")
             for a, b in zip(source.data.shape_keys.key_blocks[1:count+1], keys.key_blocks[1:count+1]):
                 if a.name != b.name or not np.allclose(_coordinates(a.data), _coordinates(b.data), atol=1e-6, rtol=1e-6):
-                    raise ValueError("Export meshes changed. Use Prepare Export Rig again.")
+                    raise ValueError("Export meshes changed. Use Create Preview again.")
         pairs.append((source, dest))
     return pairs
 
@@ -435,7 +435,7 @@ def bake_export_action(context, rig, output, start, end):
 
 class SHOTRIG_OT_add_export_action(bpy.types.Operator):
     bl_idname = "shot_rig.add_export_action"
-    bl_label = "Add Export Action"
+    bl_label = "Add Animation"
     bl_translation_context = localization.CONTEXT
     bl_description = "Bake the evaluated pose including NLA. A matching export Action and its corrective shapes are replaced without confirmation"
     bl_options = {"UNDO"}

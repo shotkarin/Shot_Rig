@@ -50,7 +50,7 @@ You can combine **FK**, **IK** and **Spline IK** in one block and [switch on RIG
 | **Damping** | Higher values stop oscillations sooner after motion stops. |
 | **Gravity** | Pulls the chain down along world −Z regardless of rig orientation. |
 | **Force Fields** | Response to supported fields. At 0 fields are ignored. Above 0, leave **Collection** empty for the entire view layer or restrict fields to a collection and its children. |
-| **Collision** | Enables collisions. This **Collection** must contain meshes, directly or in nested collections. Avoid meshes deformed by those same links. |
+| **Collision** | Enables collisions. Leave **Collection** empty for meshes with **Physics → Collision** enabled in the current view layer. An explicit collection includes its meshes and subcollections even without Blender physics. Avoid meshes deformed by those same links. |
 | **Radius** | Clearance from the mesh surface in world units. This is the initial value for each link, not the widget size. |
 
 On **RIG**, **Influence** blends the animated pose with the simulation result. It does not set stiffness. Select a moving link to adjust its multiplier and, with collisions configured, its own **Radius**. [Force fields, radii and simulation limits](dynamics.md)

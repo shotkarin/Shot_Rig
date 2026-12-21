@@ -178,6 +178,24 @@ def main():
     addon.switch_to_object_mode(ctx)
     addon.select_active(ctx, meta)
     props = scene.shot_rig_props
+    props.bone_rules[0].dynamics_collection = ""
+    assert bpy.ops.shot_rig.generate(reuse_ik_angles=True) == {"FINISHED"}
+    body.modifiers.new("Physics", "COLLISION")
+    scene.frame_set(6)
+    assert sample(ctx, rig, body)[0] >= .03998
+    assert set(dyn._states[rig.session_uid].contacts.cache) == {body.session_uid}
+    body.collision.use = False
+    scene.frame_set(7)
+    assert not dyn._states[rig.session_uid].contacts.cache
+    body.collision.use = True
+    addon.switch_to_object_mode(ctx)
+    addon.select_active(ctx, meta)
+    props.bone_rules[0].dynamics_collection = "Missing collection"
+    assert bpy.ops.shot_rig.generate(reuse_ik_angles=True) == {"FINISHED"}
+    scene.frame_set(8)
+    assert not dyn._states[rig.session_uid].contacts.cache
+    addon.switch_to_object_mode(ctx)
+    addon.select_active(ctx, meta)
     props.bone_rules[0].dynamics_collision = False
     assert bpy.ops.shot_rig.generate(reuse_ik_angles=True) == {"FINISHED"}, props.status_message
     assert dyn.collisions.SETTINGS not in rig

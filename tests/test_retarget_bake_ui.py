@@ -26,6 +26,10 @@ class BakeLayout:
     def row(self, **kwargs):
         return self
 
+    def split(self, factor, **kwargs):
+        assert factor == 1/3
+        return self
+
     def grid_flow(self, columns, **kwargs):
         assert columns > 0
         return self
@@ -47,16 +51,22 @@ def assert_panel(addon, rig, names):
     addon.draw_retarget_bake(layout, rig)
     export = [name for op, name, _ in layout.buttons if op == "shot_rig.prepare_export_rig"]
     available = addon.rig_has_runtime_rules(rig) and any(b.use_deform and b.name.startswith("DEF-") for b in rig.data.bones)
-    assert export == (["Prepare Export Rig"] if available else [])
+    assert export == (["Create Preview"] if available else [])
     assert layout.boxes == 1 + int(available)
-    assert layout.labels == ["RIG Controls Bake" if names else "Retarget Bake"] + (["RIG Export"] if available else [])
+    assert layout.labels == ["RIG Controls Bake" if names else "Retarget Bake"] + (["Export Preview"] if available else [])
     if available:
         assert [op for op, _, _ in layout.buttons[-2:]] == ["shot_rig.prepare_export_rig", "shot_rig.add_export_action"]
     assert layout.props == [(rig, f"shot_rig_retarget_{key}") for key in ("only_selected", "frame_start", "frame_end")] + [(rig,"shot_rig_sync_length")] + (
-        [(rig, "shot_rig_export_target"), (rig, "shot_rig_export_shape_corrections")] if available else [])
+        [(rig, "shot_rig_export_target"), (rig, "shot_rig_export_shape_corrections"),
+         (rig, "shot_rig_apply_modifiers"), (rig, "shot_rig_preserve_modifier_settings")] if available else [])
     actions = [name for op, name, _ in layout.buttons if op == "shot_rig.add_export_action"]
-    assert actions == (["Add Export Action"] if available else [])
+    assert actions == (["Add Animation"] if available else [])
     assert any(op == "shot_rig.sync_bake_range" and name == "Now" for op,name,_ in layout.buttons)
+    for width in (280, 900):
+        resized = BakeLayout()
+        addon.draw_retarget_bake(resized, rig, width)
+        assert [x[:2] for x in resized.buttons] == [x[:2] for x in layout.buttons]
+        assert sorted(name for _, name in resized.props) == sorted(name for _, name in layout.props)
     bake_buttons = [(op, name, button) for op, name, button in layout.buttons
                     if op not in {"shot_rig.prepare_export_rig", "shot_rig.add_export_action", "shot_rig.sync_bake_range"}]
     assert [name for _, name, _ in bake_buttons] == names, (

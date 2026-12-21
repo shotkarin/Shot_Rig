@@ -186,7 +186,7 @@ def configure(rig, rule_map, *, refresh=False, saved=None):
                     filters[key] = rule.dynamics_field_collection
                 # Legacy META blocks store a Damped Track weight, not a RIG override.
                 defaults[key] = 1.
-                if rule.dynamics_collision and rule.dynamics_collection:
+                if rule.dynamics_collision:
                     surfaces[key] = (rule.dynamics_collection, rule.dynamics_radius)
             links.append((name, helper.name, bone.parent.name if bone.parent else "",
                           key, rule.dynamics_stiffness,
@@ -199,7 +199,7 @@ def configure(rig, rule_map, *, refresh=False, saved=None):
     for source, rule in rule_map.items():
         if tweak_dynamics.enabled(rule) and rule.tweak_fields and rule.tweak_field_collection:
             filters[tweak_dynamics.key(rule)] = rule.tweak_field_collection
-        if tweak_dynamics.enabled(rule) and rule.tweak_collision and rule.tweak_collection:
+        if tweak_dynamics.enabled(rule) and rule.tweak_collision:
             uid = tweak_dynamics.key(rule)
             surfaces[uid] = (rule.tweak_collection, rule.tweak_radius)
             tweak_surfaces[source] = uid
@@ -594,6 +594,8 @@ def shot_rig_dynamics_update(scene, graph):
     pending = {}
     meshes = set()
     worlds = [(uid, state.fields) for uid, state in _states.items() if state.fields]
+    automatic = any(s.contacts and s.contacts.automatic for s in _states.values())
+    new_collider = False
     changed = set()
     for change in graph.updates:
         rig = change.id.original
@@ -604,6 +606,8 @@ def shot_rig_dynamics_update(scene, graph):
                 changed.add(uid)
         if rig.type == "MESH":
             meshes.add(rig.session_uid)
+            if automatic and not new_collider:
+                new_collider = collisions.CollisionWorld.enabled(rig)
         elif rig.type == "ARMATURE" and CONFIG in rig:
             _rig_names[rig.session_uid] = rig.name
             pending[rig.session_uid] = rig
@@ -620,7 +624,8 @@ def shot_rig_dynamics_update(scene, graph):
             if collisions.SETTINGS not in rig:
                 continue
             state = _states.get(rig.session_uid)
-            if not state or collections_changed or (state.contacts and meshes & state.contacts.members):
+            if not state or collections_changed or (state.contacts and (
+                    meshes & state.contacts.members or (new_collider and state.contacts.automatic))):
                 pending[rig.session_uid] = rig
     for uid, rig in pending.items():
         state = _states.get(uid)

@@ -46,9 +46,16 @@ Shot_Rig samples the midpoint of each link, including subdivided **Tweak** segme
 
 ## Hair against shoulders
 
-Enable **Collision** under the relevant dynamics system. Pick a **Collection** of simple shoulder and head meshes and set **Radius** to the clearance in world units. Nested collections and evaluated mesh deformation are considered. Another bone on the same armature can animate the collider. With vertex group binding, even an empty group named after a simulation-dependent bone can exclude the entire mesh to prevent feedback. Use a simple proxy weighted only to independent bones such as the head and shoulders. Keep the fixed base outside the collider.
+Enable **Collision** under the relevant dynamics system. Both **FK** and **Tweak** use the same rules:
 
-With **Collision** enabled and a collection assigned, **Radius** appears next to the selected link’s influence. It starts at the **META** radius. Adjust it directly on the **RIG**. Enable [Keep RIG Overrides → Constraints](deform.md) to keep edits across rebuilds. On older rigs, run **Regenerate RIG** first.
+- Leave **Collection** empty to use meshes in the current view layer with **Physics → Collision** enabled and the Collision modifier active in the viewport. Ordinary meshes are ignored.
+- Select a **Collection** to use all its meshes, including child collections, even without Blender physics. If the collection is renamed or deleted, select it again or clear the field. Missing names never fall back to the whole scene.
+
+Run **Regenerate RIG** after changing the **META** settings or upgrading a rig with an empty filter. To check contact, enable **Collision** on a simple mesh and move it towards a moving link.
+
+Set **Radius** to the clearance in world units. Nested collections and evaluated mesh deformation are considered. Another bone on the same armature can animate the collider. With vertex group binding, even an empty group named after a simulation-dependent bone can exclude the entire mesh to prevent feedback. Use a simple proxy weighted only to independent bones such as the head and shoulders. Keep the fixed base outside the collider.
+
+With **Collision** enabled, **Radius** appears next to the selected link’s influence. It starts at the **META** radius. Adjust it directly on the **RIG**. Enable [Keep RIG Overrides → Constraints](deform.md) to keep edits across rebuilds. On older rigs, run **Regenerate RIG** first.
 
 Replay from the start. Contact is tested on links, not every hair vertex; fast motion may skip a collision. For out-of-order rendering, turn off **Only Selected** in [Shot_Retarget](bake-dynamics.md) and bake each active system: **FK** for **FK Dynamics**, **Tweak & BB** for **Tweak Dynamics**.
 

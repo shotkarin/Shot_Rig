@@ -8,7 +8,7 @@ Use **Bone Blocks** to choose **FK**, **IK**, **Spline IK** or **Tweak** control
 
 В **Bone Blocks** выберите для каждой цепочки существующего скелета нужные контроллеры: **FK**, **IK**, **Spline IK** или **Tweak**. Shot_Rig создаст риг по этим настройкам. Затем можно добавить динамику, перенести движение с другого скелета и экспортировать несколько анимаций на одном скелете. В экспортный скелет FBX входят только **Root** и кости **DEF**.
 
-**0.75.0** · Blender 5.2.0 minimum · Tested with 5.3.1
+**0.75.1** · Blender 5.2.0 minimum · Tested with 5.3.1
 
 **[Download latest release](https://github.com/shotkarin/Shot_Rig/releases/latest)** · [English manual](https://shotkarin.github.io/Shot_Rig/) · [Руководство на русском](https://shotkarin.github.io/Shot_Rig/ru/)
 

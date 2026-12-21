@@ -153,6 +153,24 @@ class CollisionWorld:
         self.groups = {}
         self.signature = ()
         self.members = set()
+        self.automatic = any(not name for name, _ in settings.values())
+
+    @staticmethod
+    def enabled(obj):
+        return (obj.type == "MESH" and any(m.type == "COLLISION" and m.show_viewport for m in obj.modifiers)
+                and obj.collision is not None and obj.collision.use)
+
+    def candidates(self, graph, name):
+        if name:
+            collection = bpy.data.collections.get(name)
+            if collection:
+                yield from collection.all_objects
+            return  # A missing named collection is not the automatic mode.
+        # frame_set can consume modifier edits before the depsgraph update
+        # handler sees them. Recheck flags, but only build BVHs for matches.
+        for obj in graph.view_layer.objects:
+            if self.enabled(obj):
+                yield obj.original
 
     def update(self, graph, rig):
         groups = {}
@@ -163,10 +181,7 @@ class CollisionWorld:
             if collection_name in groups:
                 continue
             surfaces = groups[collection_name] = []
-            collection = bpy.data.collections.get(collection_name)
-            if not collection:
-                continue
-            for obj in collection.all_objects:
+            for obj in self.candidates(graph, collection_name):
                 if obj.type != "MESH":
                     continue
                 uid = obj.session_uid

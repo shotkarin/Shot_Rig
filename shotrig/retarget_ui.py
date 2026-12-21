@@ -9,8 +9,8 @@ def draw_retarget_rule(layout, context, rig_obj, rule):
     box = layout.box()
     box.use_property_decorate = False
     box.prop(rule, "constraint_type")
-    channel_row = box.row(align=True)
-    channel_row.label(text="Bake Channels")
+    box.label(text="Bake Channels")
+    channel_row = box.grid_flow(row_major=True, columns=2 if _compact(context) else 4, even_columns=True, align=True)
     channel_row.prop(rule, "bake_location", text="Location", toggle=True)
     channel_row.prop(rule, "bake_rotation", text="Rotation", toggle=True)
     channel_row.prop(rule, "bake_scale", text="Scale", toggle=True)
@@ -45,6 +45,18 @@ def draw_retarget_rule(layout, context, rig_obj, rule):
     if draw_method:
         draw_method(context)
 
+def _compact(context):
+    return getattr(context.region, "width", 640) < 510 * context.preferences.system.ui_scale
+
+
+def _compact_actions(layout, actions):
+    grid = layout.grid_flow(row_major=True, columns=2, even_columns=True, align=True)
+    for operator, label, icon, enabled in actions:
+        cell = grid.row(align=True)
+        cell.enabled = enabled
+        cell.operator(operator, text=label, icon=icon, text_ctxt=_m_localization.CONTEXT)
+
+
 def draw_retarget_header_actions(action_grid, actions):
     for index, (operator_id, label, icon, enabled) in enumerate(actions):
         group = action_grid.row(align=True)
@@ -72,13 +84,18 @@ def draw_retarget_object_navigation(
     actions=(),
 ):
     active = _m_pairing.get_context_armature(context)
+    if actions and _compact(context):
+        draw_retarget_object_navigation(layout, context, meta_obj, rig_obj, target_obj,
+                                        target_mode, target_owner, target_property)
+        _compact_actions(layout, actions)
+        return
     if actions:
         guide, action_fraction = _m_retarget.retarget_header_guide(context)
         header = layout.split(factor=guide, align=True)
     else:
         header = layout.row(align=True)
     object_container = header.row(align=True)
-    object_container.alignment = "LEFT"
+    object_container.alignment = "LEFT" if actions else "EXPAND"
     object_column = object_container.column(align=True)
 
     def navigation_action(row, role, obj, mode="POSE", text="", icon="OUTLINER_OB_ARMATURE", enabled=True):
@@ -146,8 +163,8 @@ def draw_retarget_object_navigation(
             icon="OUTLINER_OB_ARMATURE",
         )
     if context.mode != "OBJECT" and active in {meta_obj, rig_obj}:
-        mode_actions = target_fields.row(align=True)
-        mode_actions.alignment = "RIGHT"
+        mode_actions = (layout.grid_flow(row_major=True, columns=2, even_columns=True, align=True)
+                        if _compact(context) else target_fields.row(align=True))
         navigation_action(
             mode_actions,
             "TARGET",
@@ -347,7 +364,7 @@ def draw_orientation_retargeting(
                     icon="INFO",
                 )
 
-def draw_retarget_bake(layout, rig_obj):
+def draw_retarget_bake(layout, rig_obj, width=640):
     buttons = []
     if _m_storage.rig_has_runtime_rules(rig_obj):
         buttons.extend(("shot_rig.bake_current_pose_to_system", system, system)
@@ -359,40 +376,46 @@ def draw_retarget_bake(layout, rig_obj):
 
     box = layout.box()
     box.label(text="RIG Controls Bake" if buttons else "Retarget Bake", text_ctxt=_m_localization.CONTEXT)
-    settings = box.row(align=True)
-    settings.prop(rig_obj, "shot_rig_retarget_only_selected", text="Only Selected", text_ctxt=_m_localization.CONTEXT)
+    compact = width < 440
+    split = box.grid_flow(row_major=True, columns=2, even_columns=True, align=True) if compact else box.split(factor=1/3, align=True)
+    split.prop(rig_obj, "shot_rig_retarget_only_selected", text="Only Selected", text_ctxt=_m_localization.CONTEXT)
+    if compact:
+        split.prop(rig_obj, "shot_rig_sync_length", text="Sync Length", text_ctxt=_m_localization.CONTEXT)
+    settings = (box if compact else split).grid_flow(row_major=True, columns=2, even_columns=True, align=True)
     bounds = _m_retarget.bake_bounds(rig_obj) if rig_obj.shot_rig_sync_length else None
     for i, label in enumerate(("Start", "End")):
         if bounds:
             settings.label(text=f"{_m_localization.interface(label)}: {bounds[i]}", translate=False)
         else:
             settings.prop(rig_obj, "shot_rig_retarget_frame_" + label.lower(), text=label, text_ctxt=_m_localization.CONTEXT)
-    settings = box.row(align=True)
-    settings.prop(rig_obj, "shot_rig_sync_length", text="Sync Length", text_ctxt=_m_localization.CONTEXT)
-    settings.operator("shot_rig.sync_bake_range", text="Now", text_ctxt=_m_localization.CONTEXT, icon="FILE_REFRESH")
+    split = box if compact else box.split(factor=1/3, align=True)
+    if not compact:
+        split.prop(rig_obj, "shot_rig_sync_length", text="Sync Length", text_ctxt=_m_localization.CONTEXT)
+    split.operator("shot_rig.sync_bake_range", text="Now", text_ctxt=_m_localization.CONTEXT, icon="FILE_REFRESH")
     if buttons:
         draw_control_buttons(box, buttons)
     if _m_storage.rig_has_runtime_rules(rig_obj) and any(
         bone.use_deform and bone.name.startswith(_m_common.DEF_PREFIX) for bone in rig_obj.data.bones
     ):
         box = layout.box()
-        box.label(text="RIG Export", text_ctxt=_m_localization.CONTEXT)
-        export = box.row(align=True)
-        export.operator("shot_rig.prepare_export_rig", text="Prepare Export Rig", text_ctxt=_m_localization.CONTEXT, icon="EXPORT")
-        export.operator("shot_rig.add_export_action", text="Add Export Action", text_ctxt=_m_localization.CONTEXT, icon="ACTION")
-        options = box.row(align=True)
-        options.prop(rig_obj, "shot_rig_export_target", text="Export Rig", text_ctxt=_m_localization.CONTEXT)
+        box.label(text="Export Preview", text_ctxt=_m_localization.CONTEXT)
+        box.prop(rig_obj, "shot_rig_export_target", text="Export RIG", text_ctxt=_m_localization.CONTEXT)
+        options = box.grid_flow(row_major=True, columns=3 if width >= 760 else 1, even_columns=True, align=True)
         options.prop(rig_obj, "shot_rig_export_shape_corrections",
                     text=_m_common.EXPORT_MESH_CORRECTION_LABEL, text_ctxt=_m_localization.CONTEXT)
-        modifiers = box.row(align=True)
-        modifiers.prop(rig_obj, "shot_rig_apply_modifiers")
-        modifiers.prop(rig_obj, "shot_rig_preserve_modifier_settings")
+        options.prop(rig_obj, "shot_rig_apply_modifiers")
+        options.prop(rig_obj, "shot_rig_preserve_modifier_settings")
+        export = box.grid_flow(row_major=True, columns=2 if width >= 365 else 1, even_columns=True, align=True)
+        export.operator("shot_rig.prepare_export_rig", text="Create Preview", text_ctxt=_m_localization.CONTEXT, icon="PREVIEW_RANGE")
+        export.operator("shot_rig.add_export_action", text="Add Animation", text_ctxt=_m_localization.CONTEXT, icon="ACTION")
 
 
 def draw_control_buttons(box, buttons):
-    columns = 2 if len(buttons) == 4 else min(3, len(buttons))
-    grid = box.grid_flow(row_major=True, columns=columns, even_columns=True, align=True)
-    for operator, value, label in buttons:
+    # Keep incomplete rows full-width instead of leaving an empty cell.
+    columns = 2 if len(buttons) == 4 else 3
+    for i, (operator, value, label) in enumerate(buttons):
+        if i % columns == 0:
+            grid = box.grid_flow(row_major=True, columns=min(columns, len(buttons)-i), even_columns=True, align=True)
         entry = grid.operator(operator, text=label, text_ctxt=_m_localization.CONTEXT, icon="ACTION")
         if operator == "shot_rig.bake_current_pose_to_system":
             entry.target_system = value
@@ -438,6 +461,8 @@ def draw_retargeting(
             target_property="shot_rig_retarget_target",
             actions=actions,
         )
+    elif _compact(context):
+        _compact_actions(body, actions)
     else:
         guide, action_fraction = _m_retarget.retarget_header_guide(context)
         action_header = body.split(factor=guide, align=True)
@@ -471,7 +496,7 @@ def draw_retargeting(
         )
 
     if show_bake:
-        draw_retarget_bake(body, rig_obj)
+        draw_retarget_bake(body, rig_obj, getattr(context.region, "width", 640) / context.preferences.system.ui_scale)
     if not show_info:
         return
     status_box = layout.box()

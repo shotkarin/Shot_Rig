@@ -360,7 +360,7 @@ def register():
         override={"LIBRARY_OVERRIDABLE"},
     )
     bpy.types.Object.shot_rig_export_target = bpy.props.PointerProperty(
-        type=bpy.types.Object, name="Export Rig", poll=_m_export_slots.target_poll,
+        type=bpy.types.Object, name="Export RIG", poll=_m_export_slots.target_poll,
         description="Select the prepared rig to receive Actions. A single matching rig is found automatically",
         translation_context=_m_localization.CONTEXT, options=set(),
     )

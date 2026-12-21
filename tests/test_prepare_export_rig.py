@@ -70,7 +70,7 @@ def main():
     assert not rig.shot_rig_export_shape_corrections
     rig.shot_rig_retarget_frame_start, rig.shot_rig_retarget_frame_end = 3, 9
     scene.frame_set(5, subframe=.25)
-    assert bpy.ops.ed.undo_push(message="Before Prepare Export Rig") == {"FINISHED"}
+    assert bpy.ops.ed.undo_push(message="Before Create Preview") == {"FINISHED"}
     assert bpy.ops.shot_rig.prepare_export_rig() == {"FINISHED"}, props.status_message
     assert context.mode == "POSE" and context.active_object == rig
     assert scene.frame_current == 5 and scene.frame_subframe == .25
@@ -87,6 +87,7 @@ def main():
     expected_parents["Root"] = None
     assert {bone.name: bone.parent.name if bone.parent else None for bone in output.data.bones} == expected_parents
     assert not output.data.bones["Root"].use_deform
+    assert output.data.bones["Root"].hide and not root.bone.hide
     assert not any('pose.bones["Root"]' in f.data_path for f in addon.iter_action_fcurves(
         output.animation_data.action, output.animation_data.action_slot))
     collection = output.users_collection[0]
@@ -153,7 +154,7 @@ def main():
     addon.select_active(context, output)
     assert not bpy.ops.shot_rig.prepare_export_rig.poll()
     source_name, export_name, corrected_name, corrected_mesh_name = rig.name, output.name, corrected.name, corrected_skin.name
-    assert bpy.ops.ed.undo_push(message="After Prepare Export Rig") == {"FINISHED"}
+    assert bpy.ops.ed.undo_push(message="After Create Preview") == {"FINISHED"}
     assert bpy.ops.ed.undo() == {"FINISHED"}
     assert bpy.data.objects.get(export_name) is None
     assert bpy.data.objects.get(corrected_name) is None
