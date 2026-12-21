@@ -364,6 +364,14 @@ def register():
         description="Select the prepared rig to receive Actions. A single matching rig is found automatically",
         translation_context=_m_localization.CONTEXT, options=set(),
     )
+    bpy.types.Object.shot_rig_apply_modifiers = bpy.props.BoolProperty(
+        name="Apply Modifiers", description=_m_common.APPLY_MODIFIERS_TIP,
+        translation_context=_m_localization.CONTEXT, options=set(), override={"LIBRARY_OVERRIDABLE"},
+    )
+    bpy.types.Object.shot_rig_preserve_modifier_settings = bpy.props.BoolProperty(
+        name="Preserve Modifier Settings", description=_m_common.PRESERVE_MODIFIERS_TIP,
+        translation_context=_m_localization.CONTEXT, options=set(), override={"LIBRARY_OVERRIDABLE"},
+    )
     bpy.types.Object.shot_rig_export_shape_corrections = bpy.props.BoolProperty(
         name=_m_common.EXPORT_MESH_CORRECTION_LABEL,
         description=_m_common.EXPORT_MESH_CORRECTION_TIP,
@@ -562,6 +570,8 @@ def unregister():
     del bpy.types.Object.shot_rig_retarget_bake_rotation
     del bpy.types.Object.shot_rig_retarget_bake_location
     del bpy.types.Object.shot_rig_export_shape_corrections
+    del bpy.types.Object.shot_rig_apply_modifiers
+    del bpy.types.Object.shot_rig_preserve_modifier_settings
     del bpy.types.Object.shot_rig_export_target
     del bpy.types.Object.shot_rig_retarget_frame_end
     del bpy.types.Object.shot_rig_sync_length

@@ -1,15 +1,15 @@
 # Getting started with Shot_Rig
 
-**Shot_Rig 0.73.2 · Blender 5.2.0+**
+**Shot_Rig 0.75.0 · Blender 5.2.0+**
 
 **Shot_Rig is a procedural, modular auto-rigging and animation toolkit for Blender.**
 
-Use **Bone Blocks** to choose **FK**, **IK**, **Spline IK** or **Tweak** controls for each chain of an existing armature. Shot_Rig generates the rig from those settings. You can then add dynamics, retarget motion and export multiple clips on one skeleton.
+Use **Bone Blocks** to choose **FK**, **IK**, **Spline IK** or **Tweak** controls for each chain of an existing armature. Shot_Rig generates the rig from those settings. You can then add dynamics, retarget motion and export multiple animations on one skeleton.
 
-Press **N** in the 3D Viewport to open the sidebar. Use **Shot_Rig** to build the rig and pose the character. Use **Shot_Retarget** to transfer motion, bake animation and prepare clips for export.
+Press **N** in the 3D Viewport to open the sidebar. Use **Shot_Rig** to build the rig and pose the character. Use **Shot_Retarget** to transfer motion, bake animation and prepare animations for export.
 
 !!! tip "Already have animation?"
-    [Open the Shot_Retarget guide](retarget.md) to convert motion between **FK** and **IK**, transfer it from another skeleton, bake dynamics or prepare clips for export. If the motion is already on your **RIG**, you don't need a second skeleton.
+    [Open the Shot_Retarget guide](retarget.md) to convert motion between **FK** and **IK**, transfer it from another skeleton, bake dynamics or prepare animations for export. If the motion is already on your **RIG**, you don't need a second skeleton.
 
 ## Which object should I use?
 
@@ -17,7 +17,7 @@ Press **N** in the 3D Viewport to open the sidebar. Use **Shot_Rig** to build th
 | --- | --- |
 | **META** | Edit bones, set up **Bone Blocks**, paint the source weights. |
 | **RIG** | Pose, switch systems, animate, bake and retarget. |
-| **EXPORT** | Optional baked copy for delivering one model with multiple clips. |
+| **EXPORT** | Optional baked copy for delivering one model with multiple animations. |
 
 ## Install
 

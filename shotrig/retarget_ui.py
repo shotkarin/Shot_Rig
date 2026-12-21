@@ -384,6 +384,9 @@ def draw_retarget_bake(layout, rig_obj):
         options.prop(rig_obj, "shot_rig_export_target", text="Export Rig", text_ctxt=_m_localization.CONTEXT)
         options.prop(rig_obj, "shot_rig_export_shape_corrections",
                     text=_m_common.EXPORT_MESH_CORRECTION_LABEL, text_ctxt=_m_localization.CONTEXT)
+        modifiers = box.row(align=True)
+        modifiers.prop(rig_obj, "shot_rig_apply_modifiers")
+        modifiers.prop(rig_obj, "shot_rig_preserve_modifier_settings")
 
 
 def draw_control_buttons(box, buttons):

@@ -96,6 +96,7 @@ def sample_export(rig, context, frames, bones, meshes, corrections):
             row[spec.name] = posing.export_bone_channels(space.inverted() @ source.pose.bones[spec.name].matrix)
             estimated[spec.name] = space @ Matrix.LocRotScale(*row[spec.name])
         basis[frame] = row
+        export_skin.sample_shapes(meshes, depsgraph)
         export_corrections.capture_reference(corrections, depsgraph, index)
     return basis, objects, moving_mirrors
 
@@ -222,7 +223,8 @@ def discard_export_collection(collection):
             bpy.data.actions.remove(action)
 
 
-def prepare_export_rig(context, rig, start, end, *, correct_mesh=False, include_meshes=True, persistent=True):
+def prepare_export_rig(context, rig, start, end, *, correct_mesh=False, include_meshes=True, persistent=True,
+                       apply_modifiers=False):
     if start > end:
         raise ValueError("Bake frame range is invalid.")
     scene = context.scene
@@ -235,7 +237,8 @@ def prepare_export_rig(context, rig, start, end, *, correct_mesh=False, include_
             frames = range(start, end + 1)
             dynamics.restart(rig)
             scene.frame_set(start)
-            meshes, skipped_meshes = export_skin.prepare_meshes(context, rig, collection, bones) if include_meshes else ([], [])
+            meshes, skipped_meshes = export_skin.prepare_meshes(
+                context, rig, collection, bones, apply_modifiers) if include_meshes else ([], [])
             with export_corrections.capture_meshes(meshes, len(frames), correct_mesh) as (captures, skipped_shapes):
                 samples, object_samples, moving_mirrors = sample_export(
                     rig, context, frames, bones, meshes, captures)
@@ -248,7 +251,7 @@ def prepare_export_rig(context, rig, start, end, *, correct_mesh=False, include_
                 make_export_armature(context, output, bones)
                 write_export_action(output, source_label if persistent else ".Shot_Rig_Bake",
                                     source_label, samples, object_samples)
-                bound = export_skin.bind_prepared_meshes(meshes, output, moving_mirrors, skipped_meshes)
+                bound = export_skin.bind_prepared_meshes(meshes, output, moving_mirrors, skipped_meshes, frames)
                 for item in bound:
                     item.copy[export_slots.SOURCE_MESH] = item.source.name
                 shape_count = export_corrections.bake_corrective_shapes(
@@ -257,6 +260,8 @@ def prepare_export_rig(context, rig, start, end, *, correct_mesh=False, include_
         destination = collection
         if persistent:
             output[export_slots.CORRECTION] = correct_mesh
+            output.shot_rig_apply_modifiers = apply_modifiers
+            output.shot_rig_preserve_modifier_settings = rig.shot_rig_preserve_modifier_settings
             output[export_slots.ACTIONS] = {"0": output.animation_data.action}
             destination = export_collection(scene, rig)
             for obj in tuple(collection.objects):
@@ -273,8 +278,12 @@ def export_details(result, correct_mesh):
     details = []
     if correct_mesh:
         details.append(f"Corrective shape keys: {result.shapes}.")
-    if result.missing_meshes:
-        details.append(f"Meshes not copied: {', '.join(result.missing_meshes)}.")
+    elif any(m.get(export_skin.LINEARIZED) for m in result.meshes):
+        details.append("Preserve Volume converted to linear skinning. Enable Automatic Mesh Correction for closer deformation.")
+    if any(mod.type == "MULTIRES" and mod.show_viewport for mesh in result.meshes for mod in mesh.modifiers):
+        details.append("Multires sculpt data is not transferred. Enable Apply Modifiers to bake viewport detail.")
+    for name, reason in result.missing_meshes:
+        details.append(f"Skipped mesh {name}: {reason}")
     if result.missing_shapes:
         details.append(f"Mesh corrections not baked: {', '.join(result.missing_shapes)}.")
     return "".join(f"\nDetails: {line}" for line in details)
@@ -296,7 +305,8 @@ class SHOTRIG_OT_prepare_export_rig(bpy.types.Operator):
         start, end = posing.retarget_frame_range(context, rig)
         try:
             correction = rig.shot_rig_export_shape_corrections
-            result = prepare_export_rig(context, rig, start, end, correct_mesh=correction)
+            result = prepare_export_rig(context, rig, start, end, correct_mesh=correction,
+                                        apply_modifiers=rig.shot_rig_apply_modifiers)
         except (RuntimeError, ValueError, np.linalg.LinAlgError) as error:
             message = f"Export rig could not be prepared: {error}"
             common.set_status(context, message, True)

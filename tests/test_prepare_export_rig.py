@@ -74,10 +74,11 @@ def main():
     assert bpy.ops.shot_rig.prepare_export_rig() == {"FINISHED"}, props.status_message
     assert context.mode == "POSE" and context.active_object == rig
     assert scene.frame_current == 5 and scene.frame_subframe == .25
-    assert "DualQuaternionSkin" in props.status_message
+    assert "Preserve Volume" in props.status_message
     output = bpy.data.objects[f"EXPORT-{addon.get_base_name(rig.name)}"]
     skin = bpy.data.objects["EXPORT-LinearSkin"]
-    assert bpy.data.objects.get("EXPORT-DualQuaternionSkin") is None
+    assert not bpy.data.objects["EXPORT-DualQuaternionSkin"].modifiers["Skin"].use_deform_preserve_volume
+    assert bpy.data.objects["DualQuaternionSkin"].modifiers["Skin"].use_deform_preserve_volume
     assert skin.data != mesh.data and skin.parent == output and skin.modifiers["Skin"].object == output
     assert [g.name for g in mesh.vertex_groups] == original_groups and tuple(mesh.modifiers) == original_mods
     assert [g.name for g in skin.vertex_groups] == original_groups and skin.data.shape_keys is None
@@ -117,7 +118,7 @@ def main():
     assert bpy.ops.shot_rig.prepare_export_rig() == {"FINISHED"}, props.status_message
     new_objects = set(scene.objects) - before_corrective
     corrected = next(obj for obj in new_objects if obj.type == "ARMATURE")
-    corrected_skin = next(obj for obj in new_objects if obj.type == "MESH")
+    corrected_skin = next(obj for obj in new_objects if obj.name.startswith("EXPORT-LinearSkin"))
     assert set(corrected.data.bones.keys()) == set(expected_parents)
     assert tuple(corrected.users_collection) == (collection,)
     assert tuple(corrected_skin.users_collection) == (collection,)

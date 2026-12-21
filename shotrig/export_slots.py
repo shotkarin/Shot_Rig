@@ -8,7 +8,7 @@ from contextlib import ExitStack
 import bpy
 import numpy as np
 
-from . import animation, common, localization, posing, retarget
+from . import animation, common, export_skin, localization, posing, retarget
 
 CORRECTION = "shot_rig_export_correction"
 SOURCE_MESH = "shot_rig_export_mesh"
@@ -58,7 +58,7 @@ def export_clips(output):
             raise ValueError("Each export Action must have one object slot.")
         result.append((action, action.slots[0]))
     if not result or len({s.name_display for _, s in result}) != len(result):
-        raise ValueError("Export Actions need unique clip names.")
+        raise ValueError("Export Actions need unique animation names.")
     return result
 
 
@@ -111,7 +111,7 @@ def target_for(context, rig):
     if not targets:
         raise ValueError("Use Prepare Export Rig first.")
     if len(targets) > 1:
-        raise ValueError("Select the export rig that should receive this clip.")
+        raise ValueError("Select the export rig that should receive this animation.")
     return targets[0]
 
 
@@ -243,7 +243,7 @@ def _gate_shape(output, keys, block, index, undo):
 def _pair_meshes(context, output, batch):
     meshes = bound_meshes(context.scene, output)
     targets = {mesh.get(SOURCE_MESH): mesh for mesh in meshes}
-    if (batch.missing_meshes or batch.missing_shapes or len(meshes) != len(targets)
+    if (batch.missing_shapes or len(meshes) != len(targets)
             or set(targets) != {mesh[SOURCE_MESH] for mesh in batch.meshes}):
         raise ValueError("Export meshes changed. Use Prepare Export Rig again.")
     pairs = []
@@ -253,6 +253,16 @@ def _pair_meshes(context, output, batch):
                 or not np.allclose(_coordinates(dest.data.vertices), _coordinates(source.data.vertices),
                                    atol=1e-6, rtol=1e-6)):
             raise ValueError("Export meshes changed. Use Prepare Export Rig again.")
+        count = source.get(export_skin.SOURCE_KEYS, 0)
+        if count != dest.get(export_skin.SOURCE_KEYS, 0):
+            raise ValueError("Export meshes changed. Use Prepare Export Rig again.")
+        if count:
+            keys = dest.data.shape_keys
+            if not keys or len(keys.key_blocks) <= count:
+                raise ValueError("Export meshes changed. Use Prepare Export Rig again.")
+            for a, b in zip(source.data.shape_keys.key_blocks[1:count+1], keys.key_blocks[1:count+1]):
+                if a.name != b.name or not np.allclose(_coordinates(a.data), _coordinates(b.data), atol=1e-6, rtol=1e-6):
+                    raise ValueError("Export meshes changed. Use Prepare Export Rig again.")
         pairs.append((source, dest))
     return pairs
 
@@ -263,8 +273,13 @@ def _coordinates(vertices):
     return coords
 
 
+def corrective_blocks(mesh):
+    keys = mesh.data.shape_keys
+    return keys.key_blocks[1 + mesh.get(export_skin.SOURCE_KEYS, 0):] if keys else []
+
+
 def _append_shapes(output, pairs, undo):
-    if not any(src.data.shape_keys or dst.data.shape_keys for src, dst in pairs):
+    if not any(corrective_blocks(src) or corrective_blocks(dst) for src, dst in pairs):
         return
     multi = len(export_clips(output)) > 1
     index = _add_clip_selector(output, undo) if multi else None
@@ -273,24 +288,25 @@ def _append_shapes(output, pairs, undo):
     for source, mesh in pairs:
         keys = mesh.data.shape_keys
         if keys and multi:
-            for block in list(keys.key_blocks)[1:]:
+            for block in corrective_blocks(mesh):
                 if block.name.startswith("SRC-"):
                     _gate_shape(output, keys, block, 0, undo)
         source_keys = source.data.shape_keys
-        if not source_keys:
+        if not corrective_blocks(source):
             continue
         if not keys:
             mesh.shape_key_add(name="Basis", from_mix=False)
             keys = mesh.data.shape_keys
+            undo.callback(mesh.shape_key_clear)
+        if not keys.animation_data or not keys.animation_data.action:
             anim = keys.animation_data_create()
             anim.action = bpy.data.actions.new(f"{output.name} - {mesh.name} - Correctives")
             undo.callback(bpy.data.actions.remove, anim.action)
-            undo.callback(mesh.shape_key_clear)
         data = source_keys.animation_data
         curves = {c.data_path: c for c in animation.iter_action_fcurves(data.action, data.action_slot)}
-        for src in list(source_keys.key_blocks)[1:]:
+        for src in corrective_blocks(source):
             if src.name.casefold() in used:
-                raise ValueError("Corrective shape name conflict. Use a shorter clip name.")
+                raise ValueError("Corrective shape name conflict. Use a shorter animation name.")
             used.add(src.name.casefold())
             block = mesh.shape_key_add(name=src.name, from_mix=False)
             undo.callback(mesh.shape_key_remove, block)
@@ -329,7 +345,7 @@ def _stage_replacement(output, slot, pairs, undo):
                      if fc.data_path == path and fc.keyframe_points}
     for _, mesh in pairs:
         keys = mesh.data.shape_keys
-        if not keys or len(keys.key_blocks) < 2:
+        if not corrective_blocks(mesh):
             continue
         data = keys.animation_data
         if (not data or not data.action or data.action.library or not data.action_slot
@@ -338,12 +354,12 @@ def _stage_replacement(output, slot, pairs, undo):
         values = {fc.data_path: (bag, fc)
                   for bag in animation.iter_action_channelbags(data.action, data.action_slot)
                   for fc in bag.fcurves}
-        for block in list(keys.key_blocks)[1:]:
+        for block in corrective_blocks(mesh):
             if not block.name.startswith("SRC-"):
                 continue
             driver = data.drivers.find(block.path_from_id("mute"))
             if multi:
-                # The selector, not a possibly truncated clip name, owns the key.
+                # The selector, not a possibly truncated animation name, owns the key.
                 if not driver or index is None:
                     raise ValueError(UNSAFE_CORRECTION)
                 var = driver.driver.variables.get("clip")
@@ -370,10 +386,12 @@ def bake_export_action(context, rig, output, start, end):
     name = clip_name(rig)
     check_target(output, export_rig.copy_source_bones(rig))
     correction = bool(output.get(CORRECTION, False))
+    with_meshes = correction or any(m.get(export_skin.SOURCE_KEYS) for m in bound_meshes(context.scene, output))
     batch = export_rig.prepare_export_rig(context, rig, start, end, correct_mesh=correction,
-                                          include_meshes=correction, persistent=False)
+                                          apply_modifiers=output.shot_rig_apply_modifiers,
+                                          include_meshes=with_meshes, persistent=False)
     try:
-        pairs = _pair_meshes(context, output, batch) if correction else []
+        pairs = _pair_meshes(context, output, batch) if with_meshes else []
         src = batch.armature.animation_data
         anim = output.animation_data
         with ExitStack() as undo:

@@ -11,7 +11,7 @@ import zlib
 bl_info = {
     "name": "Shot_Rig",
     "author": "shot_karin",
-    "version": (0, 73, 2),
+    "version": (0, 75, 0),
     "blender": (5, 2, 0),
     "location": "View3D > Sidebar > Shot_Rig",
     "description": (
@@ -59,6 +59,8 @@ TWEAK_MERGED_PREFIX = "Tweak-"
 ROOT_BONE_NAME = "Root"
 
 EXPORT_MESH_CORRECTION_LABEL = "Automatic Mesh Correction"
+APPLY_MODIFIERS_TIP = "Bake supported viewport modifiers into the export mesh and its Shape Keys, keeping Armature live"
+PRESERVE_MODIFIERS_TIP = "Embed supported modifier settings in FBX for Shot_Rig import. Sculpt displacements are not included"
 EXPORT_MESH_CORRECTION_TIP = (
     "Check each export mesh for deformation differences and bake Shape Keys only where needed. "
     "Does not add bones."

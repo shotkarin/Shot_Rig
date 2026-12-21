@@ -1,8 +1,8 @@
-# Shot_Rig 0.73.2
+# Shot_Rig 0.75.0
 
 **Blender 5.2.0 or later.** Tested in Blender 5.3.1.
 
-Shot_Rig adds animation controls to an existing armature. Set up dynamic chains, transfer motion between skeletons and export several animation clips on one FBX skeleton.
+Shot_Rig adds animation controls to an existing armature. Set up dynamic chains, transfer motion between skeletons and export several animations on one FBX skeleton.
 
 ## Getting started
 
@@ -16,13 +16,21 @@ Choose **Deform** and **FK** for a first test. Add **IK** for a bent chain with 
 - **Keep RIG Overrides** protects constraints, bone display and collections, and weights. Set IK goal parents in **Snap Mapping**.
 - **Shot_Retarget** maps motion from **TARGET**, bakes controls and prepares export copies.
 - **File → Export → Shot_Rig (.fbx)** exports **DEF** under a static **Root**. Use **Include Meshes** with **Automatic Mesh Correction** when the mesh needs bend or stretch corrections.
-- **Add Export Action** replaces matching clips without asking. Keep a backup before rebuilding or replacing clips.
+- **Add Export Action** replaces matching animations without asking. Keep a backup before rebuilding or replacing animations.
 
 ## Dynamic chains
 
 Use **FK Dynamics** for a chain of FK controls or **Tweak Dynamics** for the joints along a subdivided bone. Preview the motion during playback, animate **Influence** on **RIG** and use **Collision** to keep links outside moving meshes. Under **Force Fields**, set a response above zero to choose a field collection independently of the collision meshes. Use **Regenerate RIG** to apply setting changes. Adding the FK mechanism requires **Generate RIG**.
 
 To record both systems, turn off **Only Selected** in **Shot_Retarget → RIG Controls Bake**. Click **FK**, leave the resulting Action active and click **Tweak & BB** for the same range. To edit live motion again, switch back to the original Action. Removing keys from a baked Action does not re-enable the simulation.
+
+## Changes in 0.75.0
+
+Apply Modifiers bakes supported viewport geometry on export copies while preserving relative Shape Keys and the Armature. Preserve Modifier Settings embeds a supported stack snapshot in each FBX mesh object. Shot_Rig import can restore it without applying baked effects twice. Multires sculpt grids are not serialized.
+
+## Changes in 0.74.0
+
+Prepare Export Rig and FBX preserve relative Shape Keys and sample their weights for each animation. Preserve Volume is converted to linear skinning; enable Automatic Mesh Correction to compensate for differences. Inactive object animation data and a single Armature with Multi Modifier no longer exclude a mesh. Info lists the reason for each skipped mesh.
 
 ## Changes in 0.73.2
 
@@ -102,7 +110,7 @@ Full **FK** baking now records FK Dynamics in the output Action. **Only Selected
 
 ## Changes in 0.67.3
 
-The FBX sampler is local to Shot_Rig. Missing or reparented **Root** and empty legacy export clips now stop export with a diagnostic. The manifest declares file access for FBX.
+The FBX sampler is local to Shot_Rig. Missing or reparented **Root** and empty legacy export animations now stop export with a diagnostic. The manifest declares file access for FBX.
 
 ## Permissions and licenses
 

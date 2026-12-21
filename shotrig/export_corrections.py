@@ -44,7 +44,7 @@ def capture_meshes(meshes, frame_count, enabled):
                 # Compare the same base mesh on both sides of the temporary
                 # rebind. Keep post-skin subdivision on the output afterward.
                 for modifier in item.copy.modifiers:
-                    if modifier.type == "SUBSURF" and modifier.show_viewport:
+                    if modifier.type in {"SUBSURF", "MULTIRES", "SMOOTH"} and modifier.show_viewport:
                         modifier_states.append(modifier)
                         modifier.show_viewport = False
         yield states, skipped
@@ -66,7 +66,14 @@ def mesh_positions(mesh, depsgraph):
 
 def capture_reference(states, depsgraph, index):
     for state in states.values():
-        state.offsets[index] = mesh_positions(state.item.copy, depsgraph)
+        # A subdivision after skinning is not equal to skinning the subdivided
+        # bind mesh. Fit that difference against the actual source stack.
+        item = state.item
+        reference = item.source if item.applied else item.copy
+        coords = mesh_positions(reference, depsgraph)
+        if coords.shape != state.offsets[index].shape:
+            raise ValueError(f"Modifier topology changed: {item.source.name}")
+        state.offsets[index] = coords
 
 
 def linear_skin_weights(mesh, bone_names):
@@ -335,7 +342,8 @@ def write_correctives(mesh, frames, offsets, source_label, *, prefix=None):
     shapes = fit_correctives(offsets.reshape(len(frames), -1), tolerance)
     if not shapes:
         return 0
-    mesh.shape_key_add(name="Basis", from_mix=False)
+    if not mesh.data.shape_keys:
+        mesh.shape_key_add(name="Basis", from_mix=False)
     keys = mesh.data.shape_keys
     action = bpy.data.actions.new(f"{source_label} - {mesh.name} - Correctives")
     keys.animation_data_create().action = action

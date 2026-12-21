@@ -12,7 +12,7 @@
 | [Записать движение отдельных групп контроллеров](bake.md) | **CTRL** или **Tweak & BB** |
 | [Запечь динамику](bake-dynamics.md) | **FK** для **FK Dynamics**, **Tweak & BB** для **Tweak Dynamics** |
 | [Перенести анимацию с другого скелета](transfer.md) | **TARGET → Auto Retarget → Bake Retarget** |
-| [Подготовить первый клип или добавить следующий](rig-export.md) | **Prepare Export Rig** или **Add Export Action** |
+| [Подготовить первую анимацию или добавить следующую](rig-export.md) | **Prepare Export Rig** или **Add Export Action** |
 
 ## Переключение между скелетами
 

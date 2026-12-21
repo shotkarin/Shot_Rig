@@ -6,9 +6,9 @@ Select the working **RIG** and open **Shot_Retarget → RIG Export** below **RIG
 
 Set **Start** and **End** in [RIG Controls Bake](bake.md) or click **Now**. Export preparation includes the evaluated motion from **NLA** tracks even if the active slot has no keys. **Only Selected** does not limit export.
 
-## Skeleton and clips
+## Skeleton and animations
 
-**Prepare Export Rig** creates a separate **EXPORT** skeleton with the first clip. To add another animation, select a different Action on the working **RIG**, check **Export Rig** and click **Add Export Action**. A clip with the same name and its corrective shapes are replaced without confirmation.
+**Prepare Export Rig** creates a separate **EXPORT** skeleton with the first animation. To add another animation, select a different Action on the working **RIG**, check **Export Rig** and click **Add Export Action**. An animation with the same name and its corrective shapes are replaced without confirmation.
 
 [Multiple animations on one skeleton](clips.md) · [FBX export and import](export.md)
 

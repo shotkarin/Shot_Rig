@@ -2,13 +2,13 @@
 
 **Shot_Rig is a procedural, modular auto-rigging and animation toolkit for Blender.**
 
-Use **Bone Blocks** to choose **FK**, **IK**, **Spline IK** or **Tweak** controls for each chain of an existing armature. Shot_Rig generates the rig from those settings. You can then add dynamics, retarget motion and export multiple clips on one skeleton. The FBX export skeleton contains only **Root** and **DEF** bones.
+Use **Bone Blocks** to choose **FK**, **IK**, **Spline IK** or **Tweak** controls for each chain of an existing armature. Shot_Rig generates the rig from those settings. You can then add dynamics, retarget motion and export multiple animations on one skeleton. The FBX export skeleton contains only **Root** and **DEF** bones.
 
 **Shot_Rig — процедурный модульный авториг и инструментарий для анимации в Blender.**
 
 В **Bone Blocks** выберите для каждой цепочки существующего скелета нужные контроллеры: **FK**, **IK**, **Spline IK** или **Tweak**. Shot_Rig создаст риг по этим настройкам. Затем можно добавить динамику, перенести движение с другого скелета и экспортировать несколько анимаций на одном скелете. В экспортный скелет FBX входят только **Root** и кости **DEF**.
 
-**0.73.2** · Blender 5.2.0 minimum · Tested with 5.3.1
+**0.75.0** · Blender 5.2.0 minimum · Tested with 5.3.1
 
 **[Download latest release](https://github.com/shotkarin/Shot_Rig/releases/latest)** · [English manual](https://shotkarin.github.io/Shot_Rig/) · [Руководство на русском](https://shotkarin.github.io/Shot_Rig/ru/)
 
@@ -28,7 +28,7 @@ Choose which meshes the chain can collide with and which force fields affect it.
 | Match a pose when switching between FK and IK | [Controls and snapping](https://shotkarin.github.io/Shot_Rig/controls.html) |
 | Add secondary motion and collisions | [FK and Tweak Dynamics](https://shotkarin.github.io/Shot_Rig/dynamics.html) |
 | Transfer motion or bake an existing animation to another control system | [Shot_Retarget](https://shotkarin.github.io/Shot_Rig/retarget.html) |
-| Export multiple clips on one skeleton | [FBX workflow](https://shotkarin.github.io/Shot_Rig/clips.html) |
+| Export multiple animations on one skeleton | [FBX workflow](https://shotkarin.github.io/Shot_Rig/clips.html) |
 
 ## Start here
 

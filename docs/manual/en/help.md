@@ -6,7 +6,7 @@
 | A control is missing | Check the active system, visibility, **Relations** and protected Bone Collections. |
 | Snap is approximate | Check transform locks and constraints. Only unlock channels you intend to change. |
 | No change after **Regenerate** | Check **Keep RIG Overrides**. For structural changes use **Generate**. |
-| Missing **Root** on **EXPORT** | Prepare a fresh copy from **RIG**. Keep the old copy until clips are verified. |
+| Missing **Root** on **EXPORT** | Prepare a fresh copy from **RIG**. Keep the old copy until animations are verified. |
 | Missing **META** | Use Restore **META** if a recovery copy is available. If **RIG** is missing, generate it again from **META**. |
 
 ## Why didn't a command work?

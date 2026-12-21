@@ -25,6 +25,8 @@ def main():
         assert "ru_RU" in localization.load_catalogs()
         view.use_translate_interface = view.use_translate_tooltips = view.use_translate_reports = True
         view.use_translate_new_dataname = False
+        assert localization.report("Details: Skipped mesh Body.LP: Armature disabled in viewport").endswith(
+            "Меш Body.LP пропущен: Модификатор Armature выключен во вьюпорте")
         assert localization.interface(title) == "Создать RIG"
         assert localization.interface("FK") == "FK"
         assert localization.interface("IK") == "IK"
