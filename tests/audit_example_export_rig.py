@@ -69,7 +69,7 @@ def fbx_round_trip(context, addon, rig, output, sources, copies, names, referenc
         objects = set(scene.objects) - previous
         imported = next(obj for obj in objects if obj.type == "ARMATURE")
         assert imported.name.startswith("EXPORT-") and not imported.name.startswith("EXPORT-RIG-")
-        assert set(imported.data.bones.keys()) == set(names) | {"Root"}
+        assert set(imported.data.bones.keys()) == set(names)
         assert all((bone.parent.name if bone.parent else None) ==
                    (output.data.bones[bone.name].parent.name if output.data.bones[bone.name].parent else None)
                    for bone in imported.data.bones)
@@ -110,9 +110,8 @@ def main():
     scene.frame_start, scene.frame_end = frames.start, frames.stop - 1
     rig.shot_rig_retarget_frame_start, rig.shot_rig_retarget_frame_end = frames.start, frames.stop - 1
     names = [b.name for b in rig.data.bones if b.use_deform and b.name.startswith("DEF-")]
-    topo = {b.name: next((p.name for p in b.parent_recursive if p.name in names), "Root")
+    topo = {b.name: next((p.name for p in b.parent_recursive if p.name in names), None)
             for b in rig.data.bones if b.name in names}
-    topo["Root"] = None
     meshes = [o for o in scene.objects if o.type == "MESH" and any(
         m.type == "ARMATURE" and m.object == rig for m in o.modifiers)]
     # FBX transfers the base skin: compare the mesh before the final subdivision.

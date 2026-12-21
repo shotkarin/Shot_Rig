@@ -121,13 +121,14 @@ def main():
     addon.select_active(context, output)
     with TemporaryDirectory(prefix="shotrig_motion_") as folder:
         path = str(Path(folder) / "Motion.fbx")
-        # A manually renamed Root must not trigger an uncaught KeyError
-        # or write a partial FBX from an incompatible prepared skeleton.
-        root = output.data.bones["Root"]
-        root.name = "Renamed"
+        # Reject a non-DEF preview before writing a partial FBX.
+        assert "Root" not in output.data.bones
+        root = output.data.bones[0]
+        original_name = root.name
+        root.name = "Root"
         assert bpy.ops.shot_rig.export_fbx(filepath=path) == {"CANCELLED"}
         assert not Path(path).exists()
-        root.name = "Root"
+        root.name = original_name
         from io_scene_fbx import export_fbx_bin, parse_fbx
         original = export_fbx_bin.fbx_animations
         observed = []
@@ -148,6 +149,7 @@ def main():
         before = set(scene.objects)
         assert bpy.ops.shot_rig.import_fbx(filepath=path) == {"FINISHED"}
         imported, = set(scene.objects) - before
+        assert set(imported.data.bones.keys()) == set(output.data.bones.keys())
         for f in (1, 3, 5):
             scene.frame_set(f)
             assert abs(imported.matrix_world.translation.x - (1. + f)) < 1e-5, imported.matrix_world

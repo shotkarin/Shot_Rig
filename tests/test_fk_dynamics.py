@@ -84,7 +84,8 @@ def main():
         addon.switch_to_object_mode(ctx)
         assert bpy.ops.shot_rig.import_fbx(filepath=path) == {"FINISHED"}
         exported = next(o for o in set(scene.objects) - previous if o.type == "ARMATURE")
-        assert set(exported.data.bones.keys()) == {"Root"} | {
+        assert {b.name for b in exported.data.bones if not b.parent} == {f"DEF-Tail{c}_0" for c in range(4)}
+        assert set(exported.data.bones.keys()) == {
             f"DEF-Tail{c}_{i}" for c in range(4) for i in range(4)
         }
         error = 0.

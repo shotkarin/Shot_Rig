@@ -21,7 +21,7 @@ def export_targets(rig, target):
     expected = {name for chain in segments.values() for name in chain}
     for bone in bones:
         name = bone.name if bone.name.startswith(common.DEF_PREFIX) else bone.name.rsplit(":", 1)[-1]
-        # Current exports have a single static Root; older ones have only DEF.
+        # Also recognize legacy exports with a static Root above all DEF bones.
         if name == common.ROOT_BONE_NAME and bone.parent is None and root is None:
             root = bone
             continue

@@ -82,12 +82,10 @@ def main():
     assert skin.data != mesh.data and skin.parent == output and skin.modifiers["Skin"].object == output
     assert [g.name for g in mesh.vertex_groups] == original_groups and tuple(mesh.modifiers) == original_mods
     assert [g.name for g in skin.vertex_groups] == original_groups and skin.data.shape_keys is None
-    expected_parents = {name: next((p.name for p in rig.data.bones[name].parent_recursive if p.name in bone_names), "Root")
+    expected_parents = {name: next((p.name for p in rig.data.bones[name].parent_recursive if p.name in bone_names), None)
                         for name in bone_names}
-    expected_parents["Root"] = None
     assert {bone.name: bone.parent.name if bone.parent else None for bone in output.data.bones} == expected_parents
-    assert not output.data.bones["Root"].use_deform
-    assert output.data.bones["Root"].hide and not root.bone.hide
+    assert "Root" not in output.data.bones and not root.bone.hide
     assert not any('pose.bones["Root"]' in f.data_path for f in addon.iter_action_fcurves(
         output.animation_data.action, output.animation_data.action_slot))
     collection = output.users_collection[0]

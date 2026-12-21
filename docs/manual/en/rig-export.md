@@ -8,7 +8,9 @@ Set **Start** and **End** in [RIG Controls Bake](bake.md) or click **Now**. Expo
 
 ## Skeleton and animations
 
-The **EXPORT-** copy mirrors the FBX hierarchy. **Root** is hidden in the viewport but remains the common parent of the top-level **DEF** bones. It has no keys: motion from the working **RIG**'s **Root** is already baked into **DEF** animation.
+The **EXPORT-** preview and FBX contain only **DEF** bones. **Root** stays on the working **RIG**. Its motion is baked into the top **DEF** of each chain, not a separate root-motion track. If the destination requires a single root, make sure all chains share a **DEF** ancestor.
+
+For older previews with **Root**, run **Create Preview** on the working **RIG** again and use **Add Animation** for the remaining animations. The old copy is not modified.
 
 **Create Preview** creates a separate **EXPORT** skeleton with the first animation. To add another animation, select a different Action on the working **RIG**, check **Export RIG** and click **Add Animation**. An animation with the same name and its corrective shapes are replaced without confirmation.
 

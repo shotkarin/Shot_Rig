@@ -849,7 +849,6 @@
     "The dynamic controls have changed. Run Generate RIG.": "Динамические контроллеры изменились. Выполните «Создать RIG».",
     "FK Dynamics bake failed: {error}": "Не удалось запечь динамику FK: {error}",
     "The generated RIG has no deform bones to export.": "В сгенерированном риге нет деформирующих костей для экспорта.",
-    "The generated RIG has no Root bone. Run Generate RIG before export.": "В риге нет кости Root. Перед экспортом выполните «Создать RIG».",
     "The RIG object itself has shear. Remove the sheared object parent before export.": "У объекта RIG есть скос. Перед экспортом устраните его в трансформации объекта или его родителя.",
     "A DEF bone has zero scale in the export range.": "В диапазоне экспорта есть DEF-кость с нулевым масштабом.",
     "Export rig could not be prepared: {reason}": "Не удалось подготовить экспортный риг: {reason}",

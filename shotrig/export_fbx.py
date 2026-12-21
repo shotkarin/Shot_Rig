@@ -61,8 +61,8 @@ def export_take(batch, slots, preserve=False):
     # The stock operator names a global take after the scene and re-samples
     # even static bones at simplify=0. Neither is configurable per bone/take.
     armature = batch.armature.data
-    root = armature.bones.get(common.ROOT_BONE_NAME)
-    if root is None or root.parent is not None:
+    if not armature.bones or any(not b.use_deform or not b.name.startswith(common.DEF_PREFIX)
+                                 for b in armature.bones):
         raise ValueError("Skeleton changed. Use Create Preview again.")
     pose_position = armature.pose_position
     anim = batch.armature.animation_data
@@ -71,7 +71,7 @@ def export_take(batch, slots, preserve=False):
 
     def named_takes(scene_data):
         wrappers = {obj.bdata: obj.key for obj in scene_data.objects}
-        if root not in wrappers or batch.armature not in wrappers:
+        if batch.armature not in wrappers or any(b not in wrappers for b in armature.bones):
             raise ValueError("Skeleton changed. Use Create Preview again.")
         stacks, animated = [], set()
         for action, slot, first, last in slots:
@@ -84,7 +84,6 @@ def export_take(batch, slots, preserve=False):
             if not stack:
                 raise ValueError("The export slot has no bone animation.")
             key, channels, layer, name, start, end = stack
-            channels.pop(wrappers[root], None)
             if not export_slots.object_motion(anim.action, slot):
                 channels.pop(wrappers[batch.armature], None)
             _zero_muted_shapes(scene_data, channels)

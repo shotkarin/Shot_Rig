@@ -49,12 +49,23 @@ assert all(r.bake_location and r.bake_rotation and r.bake_scale for r in list(ru
 assert all(r.target_bone == segments[r.owner_bone[3:]][0] for r in list(rules)[1:])
 target.data.bones[segments["End.L"][-1]].name = "DEF-Missing"
 assert "End.L" not in addon.export_targets(rig, target)
+assert "Root" not in target.data.bones
+addon.select_active(ctx, target)
+bpy.ops.object.mode_set(mode="EDIT")
+edit = target.data.edit_bones
+root = edit.new("Root")
+root.tail = (0, 0, 1)
+for bone in edit:
+    if bone != root and not bone.parent:
+        bone.parent = root
+bpy.ops.object.mode_set(mode="OBJECT")
+assert len(addon.export_targets(rig, target)) == 5  # Legacy static Root.
 target.data.bones["Root"].name = "Other"
 assert addon.export_targets(rig, target) is None
 addon.select_active(ctx, target)
 bpy.ops.object.mode_set(mode="EDIT")
 target.data.edit_bones.remove(target.data.edit_bones["Other"])
 bpy.ops.object.mode_set(mode="OBJECT")
-assert len(addon.export_targets(rig, target)) == 5  # Legacy DEF-only export.
+assert len(addon.export_targets(rig, target)) == 5
 addon.unregister()
 print("AUTO_EXPORT_MANUAL_KEYED_SUBDIVIDE_OK")

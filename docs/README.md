@@ -15,7 +15,7 @@ Choose **Deform** and **FK** for a first test. Add **IK** for a bent chain with 
 - **Regenerate RIG** refreshes compatible settings and weights while retaining the pose where possible.
 - **Keep RIG Overrides** protects constraints, bone display and collections, and weights. Set IK goal parents in **Snap Mapping**.
 - **Shot_Retarget** maps motion from **TARGET**, bakes controls and prepares export copies.
-- **File → Export → Shot_Rig (.fbx)** exports **DEF** under a static **Root**. Use **Include Meshes** with **Automatic Mesh Correction** when the mesh needs bend or stretch corrections.
+- **File → Export → Shot_Rig (.fbx)** exports only **DEF** bones. Use **Include Meshes** with **Automatic Mesh Correction** when the mesh needs bend or stretch corrections.
 - **Add Animation** replaces matching animations without asking. Keep a backup before rebuilding or replacing animations.
 
 ## Dynamic chains
@@ -26,7 +26,7 @@ To record both systems, turn off **Only Selected** in **Shot_Retarget → RIG Co
 
 ## Changes in 0.75.1
 
-FK and Tweak Dynamics now use active Blender Collision meshes when Collection is empty. Shot_Retarget aligns the bake controls and groups Create Preview and Add Animation under Export Preview.
+FK and Tweak Dynamics now use active Blender Collision meshes when Collection is empty. Shot_Retarget aligns the bake controls and groups Create Preview and Add Animation under Export Preview. New previews and FBX files contain only DEF bones. Root motion is baked into the top DEF bones. Recreate previews containing the old Root before exporting.
 
 ## Changes in 0.75.0
 

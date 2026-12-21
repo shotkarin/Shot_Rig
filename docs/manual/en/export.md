@@ -4,7 +4,7 @@
 
 Select the generated **RIG** in Object or Pose Mode. Choose **File → Export → Shot_Rig (.fbx)**. Set **Start**, **End** and **Export Scale**. Direct export removes its temporary scene copies. Use [Shot_Retarget](retarget.md) → [Create Preview](clips.md) for a persistent copy.
 
-The skeleton contains the original **DEF** hierarchy under an unkeyed **Root**. **Root** movement goes into upper **DEF** bones, not a separate root-motion track. Animated movement of the armature object can still produce object tracks. There are no animator controls or extra B-Bone segment bones.
+The skeleton contains only the **DEF** hierarchy. **Root** movement goes into upper **DEF** bones, not a separate root-motion track. Animated movement of the armature object can still produce object tracks. There are no animator controls or extra B-Bone segment bones.
 
 ## When does the mesh matter?
 

@@ -15,9 +15,7 @@ def verify_file(path, name):
     stacks = [node.props[1].split(b"\x00")[0] for node in objects if node.id == b"AnimationStack"]
     takes = [node.props[0] for node in sections[b"Takes"] if node.id == b"Take"]
     assert stacks == takes == [name.encode()], (stacks, takes, name)
-    root_id, = [node.props[0] for node in objects if node.id == b"Model"
-                and node.props[1].split(b"\x00")[0] == b"Root"]
-    assert not any(c.props[0] == b"OP" and c.props[2] == root_id for c in sections[b"Connections"])
+    assert not any(node.id == b"Model" and node.props[1].split(b"\x00")[0] == b"Root" for node in objects)
 
 
 def main():
@@ -72,7 +70,7 @@ def main():
         assert len(meshes) == 3 and bool(shapes) == bool(action)
         assert not curves and metrics[0][0] < 3e-5
         assert anim.action.name == expected or anim.action.name.startswith(expected + ".")
-        assert [b.name for b in arm.data.bones if not b.parent] == ["Root"]
+        assert set(arm.data.bones.keys()) == set(names)
         assert addon.export_targets(rig, arm) == {
             source: chain[0] for source, chain in addon.rig_deform_segment_map(rig).items()
         }

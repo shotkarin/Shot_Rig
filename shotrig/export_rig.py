@@ -50,12 +50,9 @@ def copy_source_bones(rig):
     included = {bone.name for bone in rig.data.bones if bone.use_deform and bone.name.startswith(common.DEF_PREFIX)}
     if not included:
         raise ValueError("The generated RIG has no deform bones to export.")
-    root = rig.data.bones.get(common.ROOT_BONE_NAME)
-    if not root:
-        raise ValueError("The generated RIG has no Root bone. Run Generate RIG before export.")
-    result = {root.name: ExportBone(root.name, None, root.matrix_local.copy(), root.length)}
+    result = {}
     for bone in sorted((rig.data.bones[name] for name in included), key=lambda b: (len(b.parent_recursive), b.name)):
-        parent = next((p.name for p in bone.parent_recursive if p.name in included), root.name)
+        parent = next((p.name for p in bone.parent_recursive if p.name in included), None)
         result[bone.name] = ExportBone(bone.name, parent, bone.matrix_local.copy(), bone.length)
     return result
 
@@ -71,10 +68,9 @@ def sample_export(rig, context, frames, bones, meshes, corrections):
     objects = {}
     moving_mirrors = set()
     mirror_meshes = [item for item in meshes if item.mirror_bindings]
-    # Root is a static rest transform. Its motion is already in the evaluated
-    # DEF matrices. Fit top-level DEF directly in armature space as before.
-    deform = [spec for spec in bones.values() if spec.name != common.ROOT_BONE_NAME]
-    relatives = {spec.name: spec.rest if spec.parent == common.ROOT_BONE_NAME
+    # Evaluated top-level DEF matrices already include the working Root motion.
+    deform = bones.values()
+    relatives = {spec.name: spec.rest if spec.parent is None
                  else bones[spec.parent].rest.inverted() @ spec.rest for spec in deform}
     for index, frame in enumerate(frames):
         context.scene.frame_set(frame)
@@ -111,7 +107,7 @@ def make_export_armature(context, output, bones):
                 bone.length = spec.length
                 bone.matrix = spec.rest
                 bone.length = spec.length
-                bone.use_deform = name != common.ROOT_BONE_NAME
+                bone.use_deform = True
                 bone.use_connect = False
                 bone.inherit_scale = "FULL"
 
@@ -259,9 +255,6 @@ def prepare_export_rig(context, rig, start, end, *, correct_mesh=False, include_
                 )
         destination = collection
         if persistent:
-            # Keep the same static parent as FBX without drawing a control
-            # that cannot be animated on this preview.
-            output.data.bones[common.ROOT_BONE_NAME].hide = True
             output[export_slots.CORRECTION] = correct_mesh
             output.shot_rig_apply_modifiers = apply_modifiers
             output.shot_rig_preserve_modifier_settings = rig.shot_rig_preserve_modifier_settings
