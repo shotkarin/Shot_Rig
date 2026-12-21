@@ -2,7 +2,7 @@
 
 **Shot_Rig 0.76.0 · Blender 5.2.0+**
 
-This manual covers the development version. **Download** opens the latest published release.
+Click **Download** and select **shot_rig-0.76.0.zip** under **Assets** on GitHub.
 
 **Shot_Rig is a procedural, modular auto-rigging and animation toolkit for Blender.**
 
