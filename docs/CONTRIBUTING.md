@@ -56,6 +56,13 @@ class registration. Major areas:
   generated controls, sidebar layout, and hotkeys.
 - `retarget.py`, `orientation.py`, `retarget_ui.py`: mappings, alignment, and
   Shot_Retarget UI. `common.py` holds shared constants, caches, and guards.
+- `snap_mapping.py`, `posing.py`, `system_bake.py`: IK Target Setup, snapping
+  and control baking.
+- `dynamics.py`, `tweak_dynamics.py`, `collisions.py`, `force_fields.py`:
+  secondary motion, contacts and field response.
+- `export_rig.py`, `export_slots.py`, `export_fbx.py`: EXPORT Preview, animation
+  selection and FBX. See `export_skin.py`, `export_corrections.py` and
+  `export_modifiers.py` for mesh handling.
 
 Cross-module references are qualified so mutable state is never copied by
 `from ... import`. Some runtime dependencies are imported after definitions
@@ -64,4 +71,12 @@ free of registration side effects; changes affecting saving, generation,
 retargeting or undo must be checked in native Blender.
 
 From the source folder, run `python tests/run_validation.py --blender <path-to-blender>`.
-Build the installable extension with `python tests/package_extension.py`.
+For fast refresh and mixed chains, include `test_regenerate_transform_locks.py`,
+`test_tweak_non_deform.py` and `test_tweak_connector_joint.py`. Check lock changes
+with **Keep RIG Overrides** both on and off, and compare live and baked motion.
+For documentation changes, install `requirements-docs.txt`, then run
+`python -m mkdocs build --strict` and `python tests/check_manual.py`.
+Keep corresponding pages in `docs/manual/ru` and `docs/manual/en` in sync.
+For a requested release, build the installable extension with
+`python tests/package_extension.py` and check it with
+`blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tests/verify_package_install.py`.
