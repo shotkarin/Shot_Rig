@@ -19,6 +19,10 @@ Location is locked on **BBSH** (start) and **BBEH** (end) handles. Move **Tweak*
 
 **Regenerate RIG** updates compatible settings in place, keeping the pose and current modes where possible. It can update existing groups from **META** without rebuilding the skeleton. Follow **Info** if it requires **Generate**.
 
+To prevent a control from scaling, lock **Scale** on its source bone in **META** Pose Mode and click **Regenerate RIG**. To allow scaling again, unlock the axes on **META** and repeat.
+
+The same applies to **Location** and **Rotation** locks, including **W** and **4D**. **Keep RIG Overrides** does not protect these locks. The control keeps its rotation mode. Required rig locks still apply: for example, connected **FK** bones cannot translate. If separate locks require splitting a shared **Simple Control**, use **Generate RIG**.
+
 ## Keep RIG Overrides
 
 Enable the master checkbox on **META**, then keep only the categories you need. These apply to both operations.

@@ -27,7 +27,7 @@ On **META**, open **Shot_Rig → Bone Blocks** and click a bone row, not a colle
 
 | Setting | When to use it |
 | --- | --- |
-| **Tweak** | Fine adjustments on top of the main pose. Works without **FK**. Both **Tweak** and **Deform** are required for **Tweak Dynamics**. |
+| **Tweak** | Fine adjustments on top of the main pose. Enables [**Tweak Dynamics**](dynamics.md) even without **FK** or **Deform**. |
 | **Simple Control** | An independent **CTRL**. Turn off **FK**, **IK** and **Spline IK** first. Those three systems are unavailable while **Simple Control** is on. |
 | **FK** | Forward kinematics: rotate links from base to tip. Enables **FK Dynamics** settings. |
 | **IK** | Inverse kinematics: move the target and use the pole to guide the bend. A multi-bone chain cannot be perfectly straight. Give it a slight bend on **META** before generation. |

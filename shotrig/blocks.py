@@ -1189,7 +1189,7 @@ class ShotRigBoneRule(bpy.types.PropertyGroup):
     tweak_dynamics: bpy.props.BoolProperty(
         name="Tweak Dynamics", default=False, options=set(),
         translation_context=_m_localization.CONTEXT,
-        description="Let Tweak joints swing behind their fixed base, including subdivided segments",
+        description="Add inertia to Tweak joints, including subdivided segments and links without Deform",
     )
     tweak_stiffness: bpy.props.FloatProperty(
         name="Stiffness", default=.45, min=0., max=1., subtype="FACTOR", options=set(),
@@ -1713,7 +1713,7 @@ def bone_block_flag_is_available(rule, flag):
     if flag == "snap_shared_rotation":
         return rule.target
     if flag == "tweak_dynamics":
-        return rule.tweak and rule.deform
+        return rule.tweak
     if flag in BONE_BLOCK_KEEP_OPTIONS:
         return rule.keep_rig_overrides
     if flag == "smooth_bb_angle":
@@ -2586,7 +2586,7 @@ class SHOTRIG_OT_move_bone_rule(bpy.types.Operator):
 def rule_has_generated_system_ui(rule, enabled=None):
     if not rule or not (rule.enabled if enabled is None else enabled):
         return False
-    if getattr(rule, "tweak_dynamics", False) and rule.tweak and rule.deform:
+    if getattr(rule, "tweak_dynamics", False) and rule.tweak:
         return True
     if rule.target:
         return False

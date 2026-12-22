@@ -439,6 +439,30 @@ def store_fast_rig_cache(meta_obj, rig_obj, rules, dynamics_snapshot=None):
                         if not _m_rules.keeps_rig_override(rule_map.get(source), "constraints")},
     }, separators=(",", ":")))
 
+def refresh_control_locks(meta_obj, rig_obj, rule_map, bindings):
+    """Use the original META owners, even when their constraints are preserved."""
+    prefixes = (_m_common.FK_PREFIX, _m_common.IK_PREFIX, _m_common.SPL_PREFIX,
+                *_m_common.SIMPLE_CONTROL_PREFIXES)
+    owners = {name: source for name, (source, _) in bindings.items() if name.startswith(prefixes)}
+    # IK solver bones deliberately never copy META constraints. An IK target
+    # with a FOLLOW binding inherits the next FK bone, not the solver tip.
+    for source, rule in rule_map.items():
+        if not rule.ik:
+            continue
+        owners[_m_common.IK_PREFIX + source] = source
+        goal = rig_obj.pose.bones.get(_m_common.ik_target_bone_name(source))
+        if goal and is_generated_ik_goal(rig_obj, goal.bone):
+            owners.setdefault(goal.name, source)
+    for name, source in owners.items():
+        control = rig_obj.pose.bones.get(name)
+        original = meta_obj.pose.bones.get(source)
+        if control and original:
+            _m_mechanics.copy_pose_transform_locks(
+                original, control,
+                connected_fk=name.startswith(_m_common.FK_PREFIX) and original.bone.use_connect,
+            )
+
+
 def iter_refresh_generated_rig(context, meta_obj, rig_obj, rules):
     """Refresh existing controls, never enter the bone/weight/IK build pipeline."""
     yield _m_mechanics.generation_step(.03, "Checking fast refresh compatibility")
@@ -600,6 +624,7 @@ def iter_refresh_generated_rig(context, meta_obj, rig_obj, rules):
     _m_rig_model.resize_root_shape(rig_obj, meta_obj)
 
     bindings = json.loads(rig_obj.get(_m_common.FAST_CONSTRAINT_BINDINGS_KEY, "{}"))
+    refresh_control_locks(meta_obj, rig_obj, rule_map, bindings)
     managed = json.loads(rig_obj.get(_m_common.RIG_META_CONSTRAINT_MAP_KEY, "{}"))
     targets = {name: _m_common.CTRL_PREFIX+spec["name"] for name, spec in specs.items() if spec["is_target"]}
     for step, (name, (source, kind)) in _m_mechanics.generation_items(bindings.items(), .7, .9, "Updating META constraints"):

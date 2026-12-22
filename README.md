@@ -8,7 +8,7 @@ Use **Bone Blocks** to choose **FK**, **IK**, **Spline IK** or **Tweak** control
 
 В **Bone Blocks** выберите для каждой цепочки существующего скелета нужные контроллеры: **FK**, **IK**, **Spline IK** или **Tweak**. Shot_Rig создаст риг по этим настройкам. Затем можно добавить динамику, перенести движение с другого скелета и экспортировать несколько анимаций на одном скелете. В экспортный скелет FBX входят только кости **DEF**.
 
-**0.76.0** · Blender 5.2.0 minimum · Tested with 5.3.1
+**0.77.0** · Blender 5.2.0 minimum · Tested with 5.3.1
 
 **[Download latest release](https://github.com/shotkarin/Shot_Rig/releases/latest)** · [English manual](https://shotkarin.github.io/Shot_Rig/) · [Руководство на русском](https://shotkarin.github.io/Shot_Rig/ru/)
 
@@ -16,7 +16,7 @@ In Pose Mode, select a controller to locate its system in **Generated RIG**. Use
 
 ## Dynamic chains
 
-Give a tail follow-through with **FK Dynamics**, or use **Tweak Dynamics** to make a strand bend along a single subdivided bone, even without **FK**. Both systems run during playback without a preliminary bake. Animate **Influence** to blend the simulation with hand-keyed poses.
+Give a tail follow-through with **FK Dynamics**, or use **Tweak Dynamics** to bend a strand at its joints. Both systems work without **Deform**. A dynamic **Tweak** chain can combine skinned bones and non-deforming connectors. Animate **Influence** to blend the simulation with hand-keyed poses.
 
 Choose which meshes the chain can collide with and which force fields affect it. For example, put wind for hair and wind for clothing in different collections. The field filter is independent of the collision collection. [Set up a dynamic chain](https://shotkarin.github.io/Shot_Rig/dynamics.html)
 

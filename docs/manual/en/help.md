@@ -12,7 +12,7 @@
 ## Why didn't a command work?
 
 - **Ctrl+V** does not create an ordinary block on an arbitrary unassigned bone. Copy a block, select the bone on **META** and press **Ctrl+B** over the panel.
-- If **Simple Control** is disabled, turn off **FK**, **IK** and **Spline IK**. If **Tweak Dynamics** is missing, check **Tweak** and **Deform**.
+- If **Simple Control** is disabled, turn off **FK**, **IK** and **Spline IK**. To see **Tweak Dynamics**, enable **Tweak**. **Deform** is optional for dynamics.
 - Split branches into separate blocks for **IK** and **FK Dynamics**. For **IK**, also check the bend in the rest pose.
 
 [Shortcuts for both tabs](shortcuts.md) · [When settings appear](parameters.md)

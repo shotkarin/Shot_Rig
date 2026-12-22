@@ -1,8 +1,8 @@
 # Getting started with Shot_Rig
 
-**Shot_Rig 0.76.0 · Blender 5.2.0+**
+**Shot_Rig 0.77.0 · Blender 5.2.0+**
 
-Click **Download** and select **shot_rig-0.76.0.zip** under **Assets** on GitHub.
+Click **Download** and select **shot_rig-0.77.0.zip** under **Assets** on GitHub.
 
 **Shot_Rig is a procedural, modular auto-rigging and animation toolkit for Blender.**
 

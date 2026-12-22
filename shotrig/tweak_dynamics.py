@@ -37,7 +37,7 @@ def _write(con, channels, values):
 
 
 def enabled(rule):
-    return getattr(rule, "tweak_dynamics", False) and rule.tweak and rule.deform
+    return getattr(rule, "tweak_dynamics", False) and rule.tweak
 
 
 def key(rule):
@@ -134,19 +134,25 @@ def configure(rig, rule_map):
     if not sources and CONFIG not in rig:
         return False
     edges, presets, handles = {}, {}, set()
-    for source, deform, start, end in curve_contacts.deform_segments(rig, sources):
+    driven_tips = set()
+    for source, deform, start, end in curve_contacts.tweak_segments(rig, sources):
         rule = sources[source]
-        if rule.smooth_bb_angle and deform.bone.bbone_segments > 1:
+        if deform and rule.smooth_bb_angle and deform.bone.bbone_segments > 1:
             handles.update(h.name for h in (deform.bone.bbone_custom_handle_start,
                                             deform.bone.bbone_custom_handle_end) if h)
         if rule.switch_direction:
             start, end = end, start
+        # A connector can end at another chain's moving tip. Preserve the
+        # skinned chain (enumerated first) instead of solving the joint twice.
+        if not deform and end.name in driven_tips:
+            continue
+        driven_tips.add(end.name)
         uid = key(rule)
         edges.setdefault(uid, []).append((start.name, end.name))
         presets[uid] = (rule.tweak_stiffness, rule.tweak_damping, rule.tweak_gravity, rule.tweak_fields)
     paths = [(uid, path, *presets[uid]) for uid, group in edges.items() for path in _paths(group)]
     # A branch or adjacent block may start on a point solved by a different
-    # path. Use the corrected anchor even if the DEF bones were reordered.
+    # path. Use the corrected anchor even if the bones were reordered.
     owners = {n: i for i, row in enumerate(paths) for n in row[1][1:]}
     order = TopologicalSorter({i: [owners[row[1][0]]] if row[1][0] in owners else []
                                for i, row in enumerate(paths)})

@@ -66,7 +66,7 @@ def _available(rule, field):
                 and (field == "snap_parent" or (rule.fk and rule.snap_compensate)))
     if field in {"tweak_stiffness", "tweak_damping", "tweak_gravity", "tweak_fields", "tweak_collision",
                  "tweak_collection", "tweak_radius", "tweak_field_collection"}:
-        return (rule.deform and rule.tweak and rule.tweak_dynamics
+        return (rule.tweak and rule.tweak_dynamics
                 and (field != "tweak_field_collection" or rule.tweak_fields > 0)
                 and (field not in {"tweak_collection", "tweak_radius"} or rule.tweak_collision))
     if kind := _SHAPE_SCALES.get(field):

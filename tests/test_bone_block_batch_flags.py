@@ -99,8 +99,10 @@ def main():
         set_selected("fk", True)
         set_selected("damped_track", True)
         set_selected("dynamics_fields", .5)
+        set_selected("deform", False)
         set_selected("tweak", True)
         set_selected("tweak_dynamics", True)
+        assert first.tweak_dynamics and second.tweak_dynamics
         set_selected("tweak_fields", .25)
         set_selected("tweak_field_collection", "Breeze")
         set_selected("dynamics_field_collection", "Gust")
@@ -111,6 +113,7 @@ def main():
         assert first.tweak_fields == second.tweak_fields == .25
         assert unrelated.dynamics_fields == unrelated.tweak_fields == 0.
         set_selected("tweak_dynamics", False)
+        set_selected("deform", True)
         set_selected("dynamics_collision", True)
         set_selected("dynamics_collection", "Body " + mode)
         set_selected("dynamics_radius", .035)

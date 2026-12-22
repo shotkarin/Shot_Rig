@@ -2179,7 +2179,7 @@ def draw_active_bone_rule(layout, context, props, rule):
 
     tweak_split = settings.row(align=True).split(factor=detail_split, align=True)
     flag(tweak_split, "tweak")
-    if rule.tweak and rule.deform:
+    if rule.tweak:
         details = tweak_split.column(align=True)
         flag(details, "tweak_dynamics")
         if rule.tweak_dynamics:

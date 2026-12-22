@@ -779,6 +779,11 @@ def copy_armature_constraint_targets(
 
 def copy_pose_transform_settings(source_pose_bone, destination_pose_bone):
     destination_pose_bone.rotation_mode = source_pose_bone.rotation_mode
+    copy_pose_transform_locks(source_pose_bone, destination_pose_bone)
+
+
+def copy_pose_transform_locks(source_pose_bone, destination_pose_bone, *, connected_fk=False):
+    """Refresh channel protection without reinterpreting existing rotation keys."""
     for identifier in (
         "lock_location",
         "lock_rotation",
@@ -786,16 +791,14 @@ def copy_pose_transform_settings(source_pose_bone, destination_pose_bone):
         "lock_rotation_w",
         "lock_rotations_4d",
     ):
-        if not hasattr(source_pose_bone, identifier):
-            continue
-        try:
-            setattr(
-                destination_pose_bone,
-                identifier,
-                getattr(source_pose_bone, identifier),
-            )
-        except (AttributeError, TypeError, ValueError):
-            pass
+        value = getattr(source_pose_bone, identifier)
+        current = getattr(destination_pose_bone, identifier)
+        if not isinstance(value, bool):
+            value, current = tuple(value), tuple(current)
+        if connected_fk and identifier == "lock_location":
+            value = (True, True, True)
+        if current != value:
+            setattr(destination_pose_bone, identifier, value)
 
 def id_property_plain_value(value):
     if hasattr(value, "to_dict"):

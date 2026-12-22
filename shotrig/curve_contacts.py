@@ -22,23 +22,38 @@ def _target(pose, bone, kind, prefix):
     return None
 
 
-def deform_segments(rig, sources):
-    """Resolve the actual Tweak endpoints, including shared and subdivided joints."""
-    pose = rig.pose.bones
+def _tweak_segment(pose, carrier, sources, deform):
+    source = carrier.bone.get(visibility.MECHANISM_COLLECTION_SOURCE_KEY)
+    if sources is not None and source not in sources:
+        return
     prefixes = (common.TWEAK_START_PREFIX, common.TWEAK_END_PREFIX, common.TWEAK_MERGED_PREFIX)
+    start = _target(pose, carrier, "COPY_LOCATION", prefixes)
+    end = _target(pose, carrier, "STRETCH_TO", prefixes)
+    if start and end:
+        yield source, deform, start, end
+
+
+def deform_segments(rig, sources):
+    """Only skinned links have B-Bone tangents and curve contacts."""
+    pose = rig.pose.bones
     for bone in pose:
         if not bone.name.startswith(common.DEF_PREFIX):
             continue
         carrier = _target(pose, bone, "COPY_TRANSFORMS", common.MCH_PREFIX)
-        if not carrier:
-            continue
-        source = carrier.bone.get(visibility.MECHANISM_COLLECTION_SOURCE_KEY)
-        if sources is not None and source not in sources:
-            continue
-        start = _target(pose, carrier, "COPY_LOCATION", prefixes)
-        end = _target(pose, carrier, "STRETCH_TO", prefixes)
-        if start and end:
-            yield source, bone, start, end
+        if carrier:
+            yield from _tweak_segment(pose, carrier, sources, bone)
+
+
+def tweak_segments(rig, sources):
+    """Include explicit non-skin blocks, not hidden DEFs omitted by Relations."""
+    yield from deform_segments(rig, sources)
+    connectors = {name for name, rule in sources.items() if not rule.deform}
+    if not connectors:
+        return
+    pose = rig.pose.bones
+    for carrier in pose:
+        if carrier.name.startswith(common.MCH_PREFIX):
+            yield from _tweak_segment(pose, carrier, connectors, None)
 
 
 def configure(rig, links, settings, rule_map, tweak_surfaces):

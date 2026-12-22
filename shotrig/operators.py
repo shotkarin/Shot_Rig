@@ -16,6 +16,7 @@ from . import constraints as _m_constraints
 class SHOTRIG_OT_snap_link(bpy.types.Operator):
     bl_idname = "shot_rig.snap_link"
     bl_label = "Edit Rotation Compensation"
+    bl_description = "Add or remove a rotation compensation link for FK/IK snapping"
     bl_options = {"UNDO"}
 
     rule_index: bpy.props.IntProperty()
@@ -1184,7 +1185,7 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
     def description(cls, context, properties):
         if properties.reuse_ik_angles:
             return _m_localization.tooltip(
-                "Update Bone Shapes, colors, copied META constraints and unprotected weights without rebuilding the rig or resetting the pose. Structural changes require Generate RIG."
+                "Refresh shapes, colors, constraints and unprotected weights without resetting the pose. Transform locks always follow META, even with Keep RIG Overrides. Structural changes require Generate RIG."
             )
         return _m_localization.tooltip(
             "Rebuild the rig from META, update deform weights and recalibrate changed IK chains. Reset the manual pose, visibility and system switches without deleting animation."

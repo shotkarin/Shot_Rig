@@ -73,6 +73,18 @@ def main():
     assert bpy.ops.shot_rig.generate(reuse_ik_angles=True) == {"FINISHED"}, props.status_message
     assert joint.parent.name == "ORG-Cheek" and abs(joint.location.x - .04) < 1e-6
 
+    # Two dynamic tails converge here. The skin must keep its own Influence
+    # and the non-skin bridge must not drive the same joint a second time.
+    addon.switch_to_object_mode(context)
+    addon.select_active(context, meta)
+    for rule in props.bone_rules:
+        if rule.tweak:
+            rule.tweak_dynamics = True
+    assert bpy.ops.shot_rig.generate(reuse_ik_angles=True) == {"FINISHED"}, props.status_message
+    td = sys.modules[addon.__name__ + ".tweak_dynamics"]
+    drivers = [key for key, path, *_ in td.Chains(rig).paths if joint.name in path[1:]]
+    assert drivers == [td.key(props.bone_rules[3])], drivers
+
     # Parenting via a stretch mechanism that already reads this same joint
     # must not pull the joint into its own dependency chain.
     addon.switch_to_object_mode(context)

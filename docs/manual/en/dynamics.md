@@ -1,6 +1,12 @@
 # Dynamics and collisions
 
-**FK Dynamics** adds follow-through to an unbranched **FK** chain. Use **Generate RIG** to add or remove the mechanism. **Tweak Dynamics** works on **Deform** + **Tweak**, even without **FK**. For a whip, start with one bone, set **Subdivide Bones** to 15 and generate 16 segments. Once the layout exists, refresh **Tweak Dynamics** with **Regenerate**.
+**FK Dynamics** adds follow-through to an unbranched **FK** chain. Use **Generate RIG** to add or remove the mechanism. **Deform** is optional.
+
+Enable **Tweak** to use **Tweak Dynamics**. Neither **FK** nor **Deform** is required. If the **Tweak** points already exist, click **Regenerate RIG**. Use **Generate RIG** if you change **Tweak**, **Deform** or the segment count.
+
+- **Without Deform**, the **Tweak** points move, but the link creates no **DEF** bone and does not directly deform the mesh. **Collision**, **Force Fields** and baking with **Tweak & BB** still work.
+- **In a mixed chain**, enable **Tweak Dynamics** on each block you want to simulate. A non-deforming link can connect two skinned sections through shared **Tweak** points. If both chains end at the same moving point, the skinned chain controls it.
+- **To subdivide one bone**, enable **Deform**. For a whip, set **Subdivide Bones** to 15 to create 16 links.
 
 ## Tune the motion
 
