@@ -1,4 +1,4 @@
-# Shot_Rig 0.78.5
+# Shot_Rig 0.78.6
 
 **Blender 5.2.0 or later.** Tested in Blender 5.3.1.
 
@@ -11,7 +11,7 @@ Open the 3D Viewport sidebar with N. Select an armature and click New in Shot_Ri
 In **META** Edit Mode, select the first bone of a chain and add a **Bone Block**.
 Choose **Deform** and **FK** for a first test. Add **IK** for a bent chain with a clear bend plane.
 
-- **Generate RIG** builds the skeleton and resets manual pose, visibility and switches.
+- **Generate RIG** rebuilds the skeleton. With animation on RIG, it keeps compatible controls and switches. Without animation, it resets the manual pose and switches.
 - **Regenerate RIG** refreshes compatible settings and weights while retaining the pose where possible.
 - **Keep RIG Overrides** protects constraints, bone display and collections, and weights. Set **IK Target Parent** under **META → IK → IK Target Setup**.
 - **Shot_Retarget** maps motion from **TARGET**, bakes controls and prepares export copies.
@@ -24,7 +24,12 @@ Use **FK Dynamics** for a chain of FK controls or **Tweak Dynamics** for Tweak j
 
 To record both systems, turn off **Only Selected** in **Shot_Retarget → RIG Controls Bake**. Click **FK**, leave the resulting Action active and click **Tweak & BB** for the same range. To edit live motion again, switch back to the original Action. Removing keys from a baked Action does not re-enable the simulation.
 
-## Changes in 0.78.5
+## Changes in 0.78.6
+
+- Full Generate keeps the RIG animation, rotation modes, local transforms and system switches independently of Keep RIG Overrides. Existing Action and NLA animation takes precedence over copying motion from META.
+- Check Info for unresolved animation paths. Their keys stay in the Action. Changes to hierarchy, constraints and older FK stretch behavior can still change the result.
+
+### Changes in 0.78.5
 
 - FK location, rotation and scale follow their own animation curves independently of IK Stretch. Generated controls respect explicit META locks, not the Connected flag. Back up older rigs and run Generate RIG once to rebuild the constraints.
 - Shared Tweak joints follow local FK translations. Baking mixed poses to FK accounts for the shared joint.

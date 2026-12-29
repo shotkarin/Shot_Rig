@@ -5,6 +5,7 @@
 
 import bpy
 import math
+from itertools import chain
 
 def iter_action_channelbags(action, slot):
     if not action or not slot:
@@ -64,6 +65,98 @@ def iter_action_fcurve_collections(action, slot=None):
                 if slot_handle is not None and channelbag.slot_handle != slot_handle:
                     continue
                 yield channelbag.fcurves
+
+def rig_animation_channels(rig):
+    """Only slots actually assigned to this rig, including nested NLA strips."""
+    ad = rig.animation_data if rig else None
+    if not ad:
+        return
+    def clips(strips):
+        for strip in strips:
+            if strip.type == "META":
+                yield from clips(strip.strips)
+            elif strip.type == "CLIP":
+                yield strip
+
+    seen = set()
+    strips = (strip for track in ad.nla_tracks for strip in clips(track.strips))
+    for owner in chain((ad,), strips):
+        action, slot = owner.action, owner.action_slot
+        if not action or not slot or (action, slot.handle) in seen:
+            continue
+        seen.add((action, slot.handle))
+        for bag in iter_action_channelbags(action, slot):
+            for curve in bag.fcurves:
+                if curve.keyframe_points or curve.sampled_points or curve.modifiers:
+                    yield action, slot, curve
+
+
+def snapshot_animated_pose(rig):
+    """Keep local channels, not evaluated matrices with constraints applied."""
+    if not next(rig_animation_channels(rig), None):
+        return None
+    transforms = {}
+    for bone in _m_operators.generated_control_pose_bones(rig):
+        mode = bone.rotation_mode
+        rotation = ("rotation_quaternion" if mode == "QUATERNION" else
+                    "rotation_axis_angle" if mode == "AXIS_ANGLE" else "rotation_euler")
+        transforms[bone.name] = (mode, rotation, tuple(getattr(bone, rotation)),
+                                 tuple(bone.location), tuple(bone.scale))
+    switches = {}
+    for key in rig.keys():
+        if not _m_posing.is_shot_rig_system_property_key(key):
+            continue
+        value = rig[key]
+        if key.startswith("shot_rig_parent_") and _m_visibility.parent_switch_property_uses_legacy_indices(rig, key):
+            value /= rig.id_properties_ui(key).as_dict()["max"]
+        switches[key] = value
+    return transforms, switches
+
+
+def legacy_fk_motion(rig):
+    """Pre-0.78.5 rigs could suppress keyed FK translations or scale."""
+    if not rig or not any("shot_rig_connected_fk" in bone for bone in rig.data.bones):
+        return False
+    return any(curve.data_path.startswith('pose.bones["FK-')
+               and curve.data_path.endswith((".location", ".scale"))
+               for _, _, curve in rig_animation_channels(rig))
+
+
+def restore_animated_pose(context, rig, saved):
+    if saved is None:
+        return
+    transforms, switches = saved
+    for name, (mode, rotation, angles, location, scale) in transforms.items():
+        bone = rig.pose.bones.get(name)
+        if bone:
+            bone.rotation_mode = mode
+            setattr(bone, rotation, angles)
+            bone.location = location
+            bone.scale = scale
+    for key, value in switches.items():
+        if key in rig:
+            rig[key] = type(rig[key])(value)
+    rig.update_tag()
+    context.view_layer.update()
+    _m_visibility.update_ik_fk_collection_visibility(rig)
+
+
+def missing_animation_targets(rig):
+    """Check the final RNA paths after migrations and constraint restoration."""
+    missing = set()
+    checked = {}
+    for action, slot, curve in rig_animation_channels(rig):
+        path = curve.data_path
+        if path not in checked:
+            try:
+                value = rig.path_resolve(path)
+                checked[path] = len(value) if hasattr(value, "__len__") else 1
+            except (ValueError, KeyError, AttributeError, TypeError):
+                checked[path] = 0
+        if curve.array_index >= checked[path]:
+            missing.add(f"{action.name} / {slot.identifier}: {path}")
+    return sorted(missing)
+
 
 def animation_target_name(spec, target_controller_by_source):
     if spec["is_target"]:
@@ -365,6 +458,9 @@ def copy_meta_animation_to_rig(
 
 # Runtime dependencies are imported after definitions to break import cycles.
 from . import common as _m_common
+from . import operators as _m_operators
+from . import posing as _m_posing
+from . import visibility as _m_visibility
 from . import weights as _m_weights
 
 from .common import bl_info

@@ -886,12 +886,16 @@ def deform_segment_count(spec):
 
 def build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=None, reuse_ik_angles=False):
     """Synchronous API for scripts and background Blender."""
-    return _m_mechanics.consume_generation_steps(iter_build_rig_from_meta(
+    saved = _m_animation.snapshot_animated_pose(existing_rig)
+    rig = _m_mechanics.consume_generation_steps(iter_build_rig_from_meta(
         context, meta_obj, rig_name, rules, existing_rig, reuse_ik_angles,
+        preserve_animation=saved is not None,
     ))
+    _m_animation.restore_animated_pose(context, rig, saved)
+    return rig
 
 def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=None, reuse_ik_angles=False,
-                             specs=None):
+                             specs=None, preserve_animation=False):
     yield _m_mechanics.generation_step(0.0, "Reading META bones")
     try:
         old_angles = json.loads(existing_rig.get('shot_rig_ik_angle_cache', '{}')) if existing_rig else {}
@@ -4172,7 +4176,7 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
     _m_common.set_id_property(
         rig_obj,
         "shot_rig_copied_animation_curves",
-        _m_animation.copy_meta_animation_to_rig(
+        0 if preserve_animation else _m_animation.copy_meta_animation_to_rig(
             meta_obj,
             rig_obj,
             specs,
@@ -4198,7 +4202,7 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
         ik_parent_bones.values(),
         forced_rotation_scale_locked_names=ik_pole_bones.values(),
     )
-    _m_posing.migrate_shot_rig_system_property_channels(rig_obj, rules)
+    _m_posing.migrate_shot_rig_system_property_channels(rig_obj, rules, preserve_unbound=True)
     # Retarget Blocks live on the RIG object and intentionally survive
     # regeneration. Recreate their bone constraints after the generated
     # bones and copied META constraints have been rebuilt.

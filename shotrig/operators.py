@@ -1188,7 +1188,7 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
                 "Refresh shapes, colors, constraints and unprotected weights without resetting the pose. Transform locks always follow META, even with Keep RIG Overrides. Structural changes require Generate RIG."
             )
         return _m_localization.tooltip(
-            "Rebuild the rig from META, update deform weights and recalibrate changed IK chains. Reset the manual pose, visibility and system switches without deleting animation."
+            "Rebuild the rig from META. Keep compatible control transforms and switches when the RIG has animation. Without animation, reset the manual pose and switches."
         )
 
     @classmethod
@@ -1386,10 +1386,10 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
         yield _m_mechanics.generation_step(0.08, 'Loading Bone Shapes')
         _m_shapes.ensure_widget_collection(context.scene)
         rig_name = props.rig_object.name if props.rig_object else f"{_m_common.RIG_PREFIX}{_m_pairing.get_base_name(meta_obj.name)}"
-        # Full Generate uses the new bones' neutral pose channels.
-        # Fast Regenerate preserves them by keeping the existing bones in place.
         _m_visibility.switch_to_object_mode(context)
         _m_control_naming.migrate_generated_control_names(props.rig_object)
+        animated_pose = _m_animation.snapshot_animated_pose(existing_rig)
+        legacy_fk = animated_pose is not None and _m_animation.legacy_fk_motion(existing_rig)
         yield _m_mechanics.generation_step(0.1, 'Preserving Bone Shapes')
         shape_snapshot = snapshot_preserved_rig_shapes(
             meta_obj,
@@ -1463,6 +1463,7 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
                 context, meta_obj, rig_name, props.bone_rules,
                 existing_rig=props.rig_object, reuse_ik_angles=True,
                 specs=specs,
+                preserve_animation=animated_pose is not None,
             ), .14, .83)
         except Exception as error:
             if props.rig_object is not None:
@@ -1715,6 +1716,17 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
             status += f"\nAction: {status_action}"
         operation_name = 'Regenerate RIG' if self.reuse_ik_angles else 'Generate RIG'
         _m_generation.store_fast_rig_cache(meta_obj, rig_obj, props.bone_rules, dynamics_snapshot)
+        _m_animation.restore_animated_pose(context, rig_obj, animated_pose)
+        if legacy_fk:
+            status_severity = "WARNING"
+            status += "\nWARNING: Older RIG: check FK location and scale keys previously limited by IK Stretch."
+        if animated_pose is not None and meta_obj.animation_data and meta_obj.animation_data.action:
+            status += "\nKept existing RIG animation instead of copying the META Action."
+        missing = _m_animation.missing_animation_targets(rig_obj)
+        if missing:
+            status_severity = "WARNING"
+            status += f"\nWARNING: Missing animation targets ({len(missing)}). Keys kept."
+            status += "\n" + "\n".join(missing)
         _m_common.MISSING_PAIR_STATUS_CACHE.pop(context.scene.as_pointer(), None)
         status += f"\n{operation_name} time: {time.perf_counter() - started_at:.2f} s"
         _m_common.set_status(context, status, severity=status_severity)
@@ -1979,6 +1991,7 @@ class SHOTRIG_OT_copy_status(bpy.types.Operator):
 
 
 # Runtime dependencies are imported after definitions to break import cycles.
+from . import animation as _m_animation
 from . import blocks as _m_blocks
 from . import collections as _m_collections
 from . import control_naming as _m_control_naming

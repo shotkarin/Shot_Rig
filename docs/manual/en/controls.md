@@ -42,7 +42,7 @@ Set up **IK Target Setup** on **META** to attach the **IK** goal to a foot roll 
 1. On the leg block, open **IK → IK Target Setup**. Set **IK Target Parent** to the **META** bone that should carry the **IK** goal. Use a **Simple Control** or a helper with **Deform**, **Tweak**, **FK**, **IK** and **Spline IK** off. Do not select a bone that depends on the leg it will drive.
 2. If the roll also bends the toes, enable **FK** and **Rotation Compensation**. Set **Shared Control** to the toe master and **Rotation Source** to the roll control. Both must be **Simple Controls**. Pick the **META** names, without generated prefixes. You can leave the parent empty for compensation alone.
 3. Check the **META** constraints. If a source is set, the shared control needs **Transformation** with rotation output or **Copy Rotation** from the source. Toe followers must read the shared control directly in **Local Space** or **Local Space (Owner Orientation)** in both systems. Set up separate links for the other leg.
-4. Save your work and click **Generate RIG**. This resets the manual pose. **Regenerate RIG** does not change parents or install drivers.
+4. Save a backup and click **Generate RIG**. Check the animation after [rebuilding](deform.md): changing a parent can change a trajectory. **Regenerate RIG** does not change parents or install drivers.
 
 Generated drivers apply the original **Influence** in **IK** and disable the source contribution in **FK**. Preserved custom drivers take precedence; check their expressions if they work differently. To use the **META** constraints instead, turn off **Keep RIG Overrides → Constraints** on the shared control before generation. This also discards other manual constraint edits on that block.
 

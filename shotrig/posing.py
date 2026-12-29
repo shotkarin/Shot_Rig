@@ -151,7 +151,7 @@ def legacy_system_property_key_pairs(rule):
             pairs.append((old_parent, current_parent))
     return list(dict.fromkeys(pairs))
 
-def migrate_shot_rig_system_property_channels(rig_obj, rules):
+def migrate_shot_rig_system_property_channels(rig_obj, rules, *, preserve_unbound=False):
     if rig_obj is None:
         return 0
     migrations = []
@@ -201,7 +201,7 @@ def migrate_shot_rig_system_property_channels(rig_obj, rules):
     animation_data = rig_obj.animation_data
     action = animation_data.action if animation_data else None
     slot = animation_data.action_slot if animation_data else None
-    if action:
+    if action and slot:
         path_pairs = [
             (id_property_data_path(old_key), id_property_data_path(new_key))
             for old_key, new_key in migrations
@@ -249,7 +249,7 @@ def migrate_shot_rig_system_property_channels(rig_obj, rules):
                     changed += 1
                 property_key = id_property_key_from_data_path(fcurve.data_path)
                 if (
-                    is_shot_rig_system_property_key(property_key)
+                    not preserve_unbound and is_shot_rig_system_property_key(property_key)
                     and property_key not in valid_keys
                 ):
                     fcurves.remove(fcurve)
@@ -3261,6 +3261,7 @@ class SHOTRIG_OT_key_controls(bpy.types.Operator):
         migrated_channels = migrate_shot_rig_system_property_channels(
             rig_obj,
             props.bone_rules,
+            preserve_unbound=True,
         )
         keyed_properties = keyframe_rig_system_properties(rig_obj)
         keyed_custom_properties = keyframe_generated_custom_properties(

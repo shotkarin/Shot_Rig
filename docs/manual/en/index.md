@@ -1,6 +1,6 @@
 # Getting started with Shot_Rig
 
-**Shot_Rig 0.78.5 · Blender 5.2.0+**
+**Shot_Rig 0.78.6 · Blender 5.2.0+**
 
 Click **Download** and select the `shot_rig-<version>.zip` installer under **Assets** on GitHub. The number in the filename identifies the published version.
 
@@ -36,7 +36,7 @@ Open **Edit → Preferences → Get Extensions**. If **Shot_Rig** is not listed,
 5. Check **Info**. If the chain is straight, bend it slightly on **META** and generate again.
 
 !!! warning "Before rebuilding"
-    **Generate** resets the pose and system defaults. For a compatible update, use [Regenerate and overrides](deform.md). Keep a scene backup before structural changes.
+    Back up the scene before structural changes. If **RIG** already has animation, see [what Generate keeps and what to check after rebuilding](deform.md).
 
 ## Next steps
 

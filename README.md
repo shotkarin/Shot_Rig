@@ -8,7 +8,7 @@ Use **Bone Blocks** to choose **FK**, **IK**, **Spline IK** or **Tweak** control
 
 В **Bone Blocks** выберите для каждой цепочки существующего скелета нужные контроллеры: **FK**, **IK**, **Spline IK** или **Tweak**. Shot_Rig создаст риг по этим настройкам. Затем можно добавить динамику, перенести движение с другого скелета и экспортировать несколько анимаций на одном скелете. В экспортный скелет FBX входят только кости **DEF**.
 
-**0.78.5** · Blender 5.2.0 minimum · Tested with 5.3.1
+**0.78.6** · Blender 5.2.0 minimum · Tested with 5.3.1
 
 **[Download latest release](https://github.com/shotkarin/Shot_Rig/releases/latest)** · [English manual](https://shotkarin.github.io/Shot_Rig/) · [Руководство на русском](https://shotkarin.github.io/Shot_Rig/ru/)
 
@@ -35,7 +35,7 @@ Choose which meshes the chain can collide with and which force fields affect it.
 
 1. Install the **extension ZIP** via **Edit → Preferences → Get Extensions → Install from Disk**. The GitHub source ZIP is not an installable extension.
 2. Select an armature and open **3D Viewport → Sidebar → Shot_Rig → New**.
-3. On META, add Bone Blocks at the start of each chain and choose the control systems. Save a copy before **Generate RIG**, which resets the manual pose.
+3. On META, add Bone Blocks at the start of each chain and choose the control systems. Save a copy before **Generate RIG**. On animated rigs, [rebuilding](https://shotkarin.github.io/Shot_Rig/deform.html) preserves compatible controls and reports missing animation targets.
 4. Animate RIG. Use Shot_Retarget for transfers and baking. Choose **File → Export → Shot_Rig (.fbx)** for a baked skeleton, optionally with mesh corrections.
 
 ## Community
