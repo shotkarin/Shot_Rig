@@ -144,8 +144,9 @@ def main():
         rig.pose.bones[module.spline_control_bone_name("A", index, count)]
         for index in range(count)
     ]
-    assert abs(controls[0].custom_shape_scale_xyz.x / controls[1].custom_shape_scale_xyz.x - 1.75) < 1e-5
-    assert abs(controls[-1].custom_shape_scale_xyz.x / controls[-2].custom_shape_scale_xyz.x - 1.75) < 1e-5
+    assert all(abs(b.custom_shape_scale_xyz.x - 1.0) < 1e-5 for b in controls)
+    assert all(b.color.palette == "THEME07" for b in controls)
+    assert rig.pose.bones["SPL-End"].color.palette == "THEME07"
     assert abs(controls[0].custom_shape_rotation_euler.x - math.pi / 2.0) < 1e-5
 
     end_control = rig.data.bones[controls[-1].name]

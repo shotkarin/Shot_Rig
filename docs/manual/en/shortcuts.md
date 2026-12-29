@@ -25,6 +25,7 @@ When renaming, **Enter**, **Tab** or left-click confirm. **Esc** or right-click 
 
 ## Copying and batch editing
 
+- **Entire set.** Click **Copy Enabled Bone Blocks** above the source **META** list, then **Paste Bone Blocks** on the destination **META**. Enabled blocks and collections, including empty folders, retain their nesting, order, expanded state and icon colors. Disabled folders exclude their entire subtree. Bones and folders are matched by name separately, so pasting again updates matching entries. Missing bones are skipped and listed in **Info**.
 - **Regular paste.** Copy a block and select a different existing block that is not its mirror. **Ctrl+V** applies settings while keeping the destination name and collection. For bones without blocks use **Ctrl+B**.
 - **Mirror.** On the same **META**, copy a **.L** block and keep it selected or select its **.R** counterpart. **Ctrl+V** creates or updates the opposite block. The opposite bone must already exist. Within the same **META**, paste uses the current source settings, including edits made after **Ctrl+C**.
 - **Collection.** To mirror on the same **META**, keep the copied collection selected. A missing required opposite bone stops the paste. A neutral collection without a side does not duplicate complete pairs.

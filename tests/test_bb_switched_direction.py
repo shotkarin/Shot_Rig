@@ -131,7 +131,7 @@ def main():
     # A legacy rig with a valid hip/spine joint doesn't need to be rebuilt.
     assert generate(fast=True) == {"FINISHED"}, props.status_message
     cache = json.loads(rig[addon.FAST_RIG_CACHE_KEY])
-    assert cache["base_parent_layout"] == 1
+    assert cache["base_parent_layout"] == 3
     cache["bb_angle_layout"] = 1
     rig[addon.FAST_RIG_CACHE_KEY] = json.dumps(cache)
     assert generate(fast=True) == {"CANCELLED"}

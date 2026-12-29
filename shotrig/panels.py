@@ -148,6 +148,8 @@ class SHOTRIG_PT_main(bpy.types.Panel):
                 regenerate.reuse_ik_angles = True
             else:
                 generation_row.column(align=True)
+            if active_is_meta and _m_animation.hips_source(stored_meta):
+                layout.prop(stored_meta, "shot_rig_hips_to_root")
         layout.separator()
 
         if (
@@ -400,12 +402,18 @@ class SHOTRIG_PT_main(bpy.types.Panel):
             if context.mode in {"OBJECT", "EDIT_ARMATURE"}:
                 _m_generated_ui.draw_generated_rig_object_preview(layout, props, panel_rig)
             elif context.mode == "POSE":
-                key_controls_row = layout.row(align=True)
+                key_controls_row = layout.split(factor=0.5, align=True)
                 key_controls_row.operator(
                     "shot_rig.key_controls",
                     text="Insert Key",
                     text_ctxt=_m_localization.CONTEXT,
                     icon="KEY_HLT",
+                )
+                key_controls_row.operator(
+                    "shot_rig.delete_control_keys",
+                    text="Delete Key",
+                    text_ctxt=_m_localization.CONTEXT,
+                    icon="KEY_DEHLT",
                 )
                 _m_generated_ui.draw_generated_ui_tree(layout, context, props, panel_rig)
         layout.separator()
@@ -517,6 +525,7 @@ class SHOTRIG_PT_retargeting(bpy.types.Panel):
 # Runtime dependencies are imported after definitions to break import cycles.
 from . import blocks as _m_blocks
 from . import common as _m_common
+from . import animation as _m_animation
 from . import generated_ui as _m_generated_ui
 from . import generation as _m_generation
 from . import mechanics as _m_mechanics

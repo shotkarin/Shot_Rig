@@ -1526,7 +1526,7 @@ class ShotRigBoneRule(bpy.types.PropertyGroup):
 
     spl_shape_object: bpy.props.EnumProperty(description="Choose the mesh object displayed as this control's shape.", name="Shape", items=_m_shapes.spl_shape_object_items, default=0)
     spl_shape_transforms_collapsed: bpy.props.BoolProperty(description="Show or hide the shape transform settings.", name="Transforms", default=True)
-    spl_shape_color: bpy.props.EnumProperty(description="Choose a color palette for this control.", name="Color", items=_m_shapes.BONE_COLOR_ITEMS)
+    spl_shape_color: bpy.props.EnumProperty(description="Choose a color palette for this control.", name="Color", items=_m_shapes.BONE_COLOR_ITEMS, default=_m_common.DEFAULT_SHAPE_SETTINGS["spl"][1])
     spl_shape_color_normal: bpy.props.FloatVectorProperty(description="Set the color of an unselected control.", name="Regular", subtype="COLOR_GAMMA", size=3, min=0.0, max=1.0, default=(0.8, 0.8, 0.8))
     spl_shape_color_select: bpy.props.FloatVectorProperty(description="Set the color of a selected control.", name="Select", subtype="COLOR_GAMMA", size=3, min=0.0, max=1.0, default=(1.0, 0.55, 0.1))
     spl_shape_color_active: bpy.props.FloatVectorProperty(description="Set the color of the active control.", name="Active", subtype="COLOR_GAMMA", size=3, min=0.0, max=1.0, default=(1.0, 0.8, 0.2))
@@ -1562,7 +1562,7 @@ class ShotRigBoneRule(bpy.types.PropertyGroup):
 
     tgt_shape_object: bpy.props.EnumProperty(description="Choose the mesh object displayed as this control's shape.", name="Shape", items=_m_shapes.tgt_shape_object_items, default=0)
     tgt_shape_transforms_collapsed: bpy.props.BoolProperty(description="Show or hide the shape transform settings.", name="Transforms", default=True)
-    tgt_shape_color: bpy.props.EnumProperty(description="Choose a color palette for this control.", name="Color", items=_m_shapes.BONE_COLOR_ITEMS)
+    tgt_shape_color: bpy.props.EnumProperty(description="Choose a color palette for this control.", name="Color", items=_m_shapes.BONE_COLOR_ITEMS, default=_m_common.DEFAULT_SHAPE_SETTINGS["tgt"][1])
     tgt_shape_color_normal: bpy.props.FloatVectorProperty(description="Set the color of an unselected control.", name="Regular", subtype="COLOR_GAMMA", size=3, min=0.0, max=1.0, default=(0.8, 0.8, 0.8))
     tgt_shape_color_select: bpy.props.FloatVectorProperty(description="Set the color of a selected control.", name="Select", subtype="COLOR_GAMMA", size=3, min=0.0, max=1.0, default=(1.0, 0.55, 0.1))
     tgt_shape_color_active: bpy.props.FloatVectorProperty(description="Set the color of the active control.", name="Active", subtype="COLOR_GAMMA", size=3, min=0.0, max=1.0, default=(1.0, 0.8, 0.2))
@@ -1895,9 +1895,6 @@ class SHOTRIG_OT_add_bone_rule(bpy.types.Operator):
                         setattr(rule, f"{shape_type}_shape_object", shape_object)
                         setattr(rule, f"{shape_type}_shape_color", shape_color)
                     rule.fk_shape_translation_y = 0.5
-                    rule.spl_shape_color = "THEME02"
-                    rule.spl_shape_uniform_scale = 1.0
-                    rule.spl_shape_rotation = (math.pi / 2.0, 0.0, 0.0)
                 except (AttributeError, RuntimeError, TypeError, ValueError):
                     pass
 
@@ -2085,7 +2082,7 @@ class SHOTRIG_OT_paste_bone_rule(bpy.types.Operator):
 class SHOTRIG_OT_copy_bone_rule_set(bpy.types.Operator):
     bl_idname = "shot_rig.copy_bone_rule_set"
     bl_label = "Copy Enabled Bone Blocks"
-    bl_description = "Copy every enabled Bone Block from this META rig"
+    bl_description = "Copy enabled Bone Blocks and Collection Blocks, including hierarchy and icon colors"
     bl_options = {"INTERNAL"}
 
     @classmethod
@@ -2117,27 +2114,30 @@ class SHOTRIG_OT_copy_bone_rule_set(bpy.types.Operator):
         ):
             _m_shapes.ensure_widget_collection(context.scene)
         blocks = []
-        for rule in props.bone_rules:
-            if not rule.enabled:
+        rules = props.bone_rules
+        for rule in rules:
+            if rule.is_collection_block:
+                if not rule.local_enabled or any(not f.local_enabled for f in collection_block_ancestors(rule, rules)):
+                    continue
+                entry = collection_folder_clipboard_entry(rule)
+                entry.update(
+                    group_name=_m_handlers.stored_generated_ui_group_name(rule)
+                    if rule.generated_ui_group_name_is_custom else "",
+                    group_order=rule.generated_ui_group_order,
+                    group_hidden=rule.generated_ui_group_hidden,
+                    dissolved=rule.generated_ui_group_dissolved,
+                )
+            elif rule.enabled:
+                entry = _m_storage.bone_rule_copy_payload(rule, meta_obj)
+                entry.update(folder=False, parent=rule.parent_collection_uid)
+            else:
                 continue
-            source_bone = _m_shapes.resolved_rule_bone_name(meta_obj, rule)
-            inherited_name = rule.block_label.strip() or source_bone
-            blocks.append(
-                {
-                    "source_bone": source_bone,
-                    "values": _m_storage.serialize_bone_rule(rule),
-                    "chain_name_is_inherited": (
-                        not rule.rig_chain_name
-                        or rule.rig_chain_name == rule.bone_name
-                        or rule.rig_chain_name == inherited_name
-                        or (
-                            rule.rig_chain_inherited_name
-                            and rule.rig_chain_name
-                            == rule.rig_chain_inherited_name
-                        )
-                    ),
-                }
-            )
+            entry["ui_parents"] = {
+                attr: getattr(rule, attr)
+                for attr in ("generated_ui_group_parent_uid", "generated_ui_parent_uid",
+                             "switch_parent_ui_parent_uid", "custom_properties_ui_parent_uid")
+            }
+            blocks.append(entry)
 
         if not blocks:
             _m_common.set_status(
@@ -2151,16 +2151,15 @@ class SHOTRIG_OT_copy_bone_rule_set(bpy.types.Operator):
             "blocks": blocks,
             "source_meta": meta_obj.name,
         }
-        _m_common.set_status(
-            context,
-            f"Copied {len(blocks)} enabled Bone Blocks from {meta_obj.name}.",
-        )
+        folders = sum(entry["folder"] for entry in blocks)
+        _m_common.set_status(context, f"Copied {len(blocks) - folders} Bone Blocks and "
+                             f"{folders} Collection Blocks from {meta_obj.name}.")
         return {"FINISHED"}
 
 class SHOTRIG_OT_paste_bone_rule_set(bpy.types.Operator):
     bl_idname = "shot_rig.paste_bone_rule_set"
     bl_label = "Paste Bone Blocks"
-    bl_description = "Create or update Bone Blocks by matching META bone names"
+    bl_description = "Match META bones and collections by name, restoring hierarchy and icon colors"
     bl_options = {"INTERNAL", "UNDO"}
 
     @classmethod
@@ -2190,77 +2189,97 @@ class SHOTRIG_OT_paste_bone_rule_set(bpy.types.Operator):
             linked_rig,
         )
 
-        existing_by_name = {
-            _m_shapes.resolved_rule_bone_name(meta_obj, rule): rule
-            for rule in props.bone_rules
-        }
-        destinations = []
-        skipped = []
-
-        for block in blocks:
-            bone_name = block.get("source_bone", "")
-            bone = _m_shapes.find_bone_by_name(meta_obj, bone_name)
-            if bone is None:
-                skipped.append(bone_name or "<empty>")
-                continue
-            rule = existing_by_name.get(bone_name)
-            if rule is None:
-                rule = props.bone_rules.add()
-                _m_storage.mark_rule_owner(rule, meta_obj)
-                rule.bone_name = bone_name
-                rule.bone_uid = _m_shapes.ensure_unique_bone_uid(
-                    meta_obj,
-                    bone,
-                )
-                rule.rig_chain_name = bone_name
-                existing_by_name[bone_name] = rule
-            destinations.append((block, rule, bone))
-
-        # Establish Target entries first so Pole Target enum values exist
-        # when the complete block settings are applied.
-        
-        previous_dependency_state = _m_common.IS_UPDATING_RULE_DEPENDENCIES
+        rules = props.bone_rules
+        # Folders and bones have separate namespaces (e.g. a folder and a
+        # bone both named Head). Never import source IDs into the new META.
+        folders = {r.collection_title: i for i, r in enumerate(rules) if r.is_collection_block}
+        bones = {_m_shapes.resolved_rule_bone_name(meta_obj, r): i
+                 for i, r in enumerate(rules) if not r.is_collection_block}
+        destinations, skipped = [], []
+        mapping = {"": "", "__META__": "__META__"}
+        previous = _m_common.IS_UPDATING_RULE_DEPENDENCIES
         _m_common.IS_UPDATING_RULE_DEPENDENCIES = True
         try:
-            for block, rule, _bone in destinations:
-                values = block.get("values", {})
-                if isinstance(values, dict):
-                    rule.target = bool(values.get("target", False))
+            # Allocate all rows before resolving parents or pole references.
+            # Adding RNA rows can invalidate existing wrappers, so keep indices.
+            for entry in blocks:
+                folder = entry.get("folder")
+                name = entry["title"] if folder else entry["source_bone"]
+                lookup = folders if folder else bones
+                if not folder:
+                    bone = _m_shapes.find_bone_by_name(meta_obj, name)
+                    if bone is None:
+                        skipped.append(name)
+                        continue
+                if name not in lookup:
+                    lookup[name] = len(rules)
+                    rule = rules.add()
+                    _m_storage.mark_rule_owner(rule, meta_obj)
+                    if folder:
+                        rule.is_collection_block = True
+                        rule.collection_uid = uuid.uuid4().hex
+                        rule.collection_title = name
+                    else:
+                        rule.bone_name = name
+                index = lookup[name]
+                rule = rules[index]
+                if folder:
+                    mapping[entry["uid"]] = rule.collection_uid
+                else:
+                    rule.bone_uid = _m_shapes.ensure_unique_bone_uid(meta_obj, bone)
+                    rule.target = bool(entry["values"].get("target"))
+                destinations.append((entry, index))
+
+            for entry, index in destinations:
+                rule = rules[index]
+                if entry.get("folder"):
+                    rule.block_color = entry["color"]
+                    rule.collection_expanded = entry["expanded"]
+                    rule.generated_ui_group_order = entry["group_order"]
+                    rule.generated_ui_group_hidden = entry["group_hidden"]
+                    rule.generated_ui_group_dissolved = entry["dissolved"]
+                    rule.generated_ui_group_name = entry["group_name"]
+                    rule.generated_ui_group_name_is_custom = bool(entry["group_name"])
+                    rule.generated_ui_built_collection_title = rule.collection_title
+                else:
+                    name = entry["source_bone"]
+                    _m_pairing.apply_bone_rule_values(rule, entry["values"], name, name, meta_obj)
+                    for key, value in entry["dependency_state"].items():
+                        setattr(rule, key, value)
+                    inherited = rule.block_label.strip() or name
+                    if entry["chain_name_is_inherited"]:
+                        rule.rig_chain_name = inherited
+                    rule.rig_chain_inherited_name = inherited
+                rule.local_enabled = True
+                rule.collection_tree_migrated = True
+                rule.parent_collection_uid = mapping.get(entry["parent"], "")
+                for attr, uid in entry["ui_parents"].items():
+                    setattr(rule, attr, mapping.get(uid, "__META__"))
+
+            # Preserve the source order even when updating existing rows,
+            # without changing the slots of unrelated destination blocks.
+            order = [index for _, index in destinations]
+            current = list(range(len(rules)))
+            desired = current.copy()
+            for position, index in zip(sorted(order), order):
+                desired[position] = index
+            for position, index in enumerate(desired):
+                if current[position] != index:
+                    source = current.index(index)
+                    rules.move(source, position)
+                    current.insert(position, current.pop(source))
+            if 0 <= props.active_rule_index < len(rules):
+                props.active_rule_index = desired.index(props.active_rule_index)
+            sync_collection_block_groups(rules)
         finally:
-            _m_common.IS_UPDATING_RULE_DEPENDENCIES = previous_dependency_state
-
-        for block, rule, bone in destinations:
-            values = block.get("values")
-            if not isinstance(values, dict):
-                continue
-            bone_uid = _m_shapes.ensure_unique_bone_uid(meta_obj, bone)
-            _m_pairing.apply_bone_rule_values(
-                rule,
-                values,
-                block.get("source_bone", ""),
-                bone.name,
-                meta_obj,
-            )
-            rule.enabled = True
-            rule.bone_name = bone.name
-            rule.bone_uid = bone_uid
-            inherited_name = rule.block_label.strip() or bone.name
-            if block.get("chain_name_is_inherited", False):
-                rule.rig_chain_name = inherited_name
-            rule.rig_chain_inherited_name = inherited_name
-
-        _m_rules.sync_rule_references(meta_obj, props.bone_rules)
+            _m_common.IS_UPDATING_RULE_DEPENDENCIES = previous
+        _m_rules.sync_rule_references(meta_obj, rules)
         _m_storage.save_bone_rules_to_meta(props, meta_obj, force=True)
-        copied_count = len(destinations)
-        message = (
-            f"Pasted {copied_count} Bone Block"
-            f"{'' if copied_count == 1 else 's'} into {meta_obj.name}."
-        )
+        folder_count = sum(bool(entry["folder"]) for entry, _ in destinations)
+        message = (f"Pasted {len(destinations) - folder_count} Bone Blocks and "
+                   f"{folder_count} Collection Blocks into {meta_obj.name}.")
         if skipped:
-            message += (
-                "\nSkipped missing META bones: "
-                + ", ".join(skipped)
-            )
+            message += "\nSkipped missing META bones: " + ", ".join(skipped)
         _m_common.set_status(context, message, bool(skipped))
         redraw_view3d_areas(context)
         return {"FINISHED"}
@@ -2486,7 +2505,10 @@ def draw_block_menu(layout, context, entry):
         op.uid = (rule.uid if kind in {"ORIENTATION", "RETARGET"} else
                   rule.collection_uid if rule.is_collection_block else rule.bone_uid)
 
-    nodes = _m_generated_ui.generated_ui_tree(props.bone_rules) if kind in {"GROUP", "SYSTEM", "PARENT", "PROPERTIES"} else None
+    nodes = None
+    if kind in {"GROUP", "SYSTEM", "PARENT", "PROPERTIES"}:
+        entries = _m_generated_ui.visible_generated_entries(props, props.rig_object)
+        nodes = _m_generated_ui.generated_ui_tree(props.bone_rules, entries)
     for command, label, icon in (("FIRST", "Move to First", "TRIA_UP_BAR"),
                                  ("LAST", "Move to Last", "TRIA_DOWN_BAR")):
         row = layout.row()

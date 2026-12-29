@@ -1,4 +1,4 @@
-# Shot_Rig 0.77.0
+# Shot_Rig 0.78.5
 
 **Blender 5.2.0 or later.** Tested in Blender 5.3.1.
 
@@ -24,13 +24,44 @@ Use **FK Dynamics** for a chain of FK controls or **Tweak Dynamics** for Tweak j
 
 To record both systems, turn off **Only Selected** in **Shot_Retarget → RIG Controls Bake**. Click **FK**, leave the resulting Action active and click **Tweak & BB** for the same range. To edit live motion again, switch back to the original Action. Removing keys from a baked Action does not re-enable the simulation.
 
-## Changes in 0.77.0
+## Changes in 0.78.5
 
-**Regenerate RIG** now applies and clears transform locks from **META** even with **Keep RIG Overrides** enabled. It preserves the rotation mode and required rig locks. **Tweak Dynamics** now supports non-deforming links and mixed chains, including collisions, force fields and **Tweak & BB** baking.
+- FK location, rotation and scale follow their own animation curves independently of IK Stretch. Generated controls respect explicit META locks, not the Connected flag. Back up older rigs and run Generate RIG once to rebuild the constraints.
+- Shared Tweak joints follow local FK translations. Baking mixed poses to FK accounts for the shared joint.
+- Delete Key removes only the current frame's keyed panel properties from the active animation slot.
+
+### Changes in 0.78.4
+
+- Removed the extra 1.75× endpoint widget scale on SPL controls. **Regenerate RIG** refreshes old widget bindings unless shape overrides are protected. New blocks use Theme 09 for CTRL and Theme 07 for SPL. Synchronizing rules no longer resets custom SPL colors, rotations or scale.
+- Snapping to SPL aligns curve handles with the posed chain. SPL → FK fits the full span of each bone, including subdivided and stretched chains, independently of IK Stretch.
+
+### Changes in 0.78.3
+
+- Snapping to FK starts live FK Dynamics from the matched pose. A following control no longer compensates for stale spring motion when matching stretched IK chains.
+- Switching a block from IK alone to FK + IK keeps the generated IK Stretch and IK Rotation drivers on the solver. Use **Generate RIG** once to repair older misdirected drivers.
+
+### Changes in 0.78.2
+
+- Shared parent controls prefer a central bone over a left/right branch. Non-deforming branch starts no longer put the first DEF under an ORG helper. Reversed branches without Tweak follow the shared control. Use **Generate RIG** to update the hierarchy.
+
+### Changes in 0.78.1
+
+- Copying enabled blocks now preserves the collection tree, order and icon colors. Paste updates matching collections by name.
+- Independent META roots at the same head position share one parent control. Their first DEF bones still parent to Root. Run **Generate RIG** once to replace separate parent controls on older rigs.
+
+### Changes in 0.78.0
+
+- **File → Import → Shot_Rig (.fbx)** shifts zero-based animation to frame 1. **Normalize Mixamo** applies the armature rotation and uniform scale, updates animation and skinning, removes the namespace and unused terminal markers, and connects the spine.
+- **Generate RIG** accounts for reversed pivots and shared parent controls when transferring an animated **META**. **Hips to Root** separates horizontal travel from the pelvis animation.
+- The generated controls panel ignores the imported `lockInfluenceWeights` attribute.
 
 ## Earlier versions
 
 The notes below describe previous releases. Names and behaviour may differ from the current [manual](https://shotkarin.github.io/Shot_Rig/).
+
+### Changes in 0.77.0
+
+**Regenerate RIG** now applies and clears transform locks from **META** even with **Keep RIG Overrides** enabled. It preserves the rotation mode and required rig locks. **Tweak Dynamics** now supports non-deforming links and mixed chains, including collisions, force fields and **Tweak & BB** baking.
 
 ### Changes in 0.76.0
 

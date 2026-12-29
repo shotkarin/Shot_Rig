@@ -14,6 +14,13 @@ from test_prepare_export_rig import bound_mesh, load_addon, make_chain
 
 def main():
     a = load_addon()
+    for tweak in (False, True):
+        bpy.context.window.scene = bpy.data.scenes.new("Round trip")
+        round_trip(a, tweak)
+    print("EXPORT_MODIFIER_ROUNDTRIP_OK")
+
+
+def round_trip(a, tweak):
     mods = sys.modules[a.__name__ + ".export_modifiers"]
     c = bpy.context
     scene = c.scene
@@ -24,6 +31,7 @@ def main():
     rule.bone_name = "Upper.L"
     rule.bone_uid = a.ensure_unique_bone_uid(meta, meta.data.bones[rule.bone_name])
     rule.include_children = rule.fk = rule.deform = True
+    rule.tweak = tweak
     assert bpy.ops.shot_rig.generate() == {"FINISHED"}
     rig = p.rig_object
     a.switch_to_object_mode(c)
@@ -61,7 +69,9 @@ def main():
             a.select_active(c, rig)
             rig.shot_rig_apply_modifiers = apply
             rig.shot_rig_preserve_modifier_settings = preserve
-            rig.shot_rig_export_shape_corrections = apply
+            # Moving a shared Tweak joint stretches the parent. Its child's
+            # local shear requires mesh corrections in a TRS-only FBX.
+            rig.shot_rig_export_shape_corrections = apply or tweak
             assert bpy.ops.shot_rig.prepare_export_rig() == {"FINISHED"}, p.status_message
             output = rig.shot_rig_export_target
             mesh, = a.bound_meshes(scene, output)
@@ -92,7 +102,6 @@ def main():
                 obj[mods.PROPERTY] = '[{"type":"NODES","name":"Unsafe","before":true,"baked":false,"values":{}}]'
                 assert mods.restore(c, obj) and list(obj.modifiers) == stack
     assert len(skin.modifiers) == 4 and len(skin.data.vertices) == 3
-    print("EXPORT_MODIFIER_ROUNDTRIP_OK")
 
 
 if __name__ == "__main__":

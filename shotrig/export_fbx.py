@@ -11,7 +11,7 @@ import bpy
 from bpy_extras.io_utils import ExportHelper, ImportHelper, axis_conversion
 from numpy.linalg import LinAlgError
 
-from . import common, export_modifiers, export_rig, export_slots, localization, posing, retarget, visibility
+from . import common, export_modifiers, export_rig, export_slots, localization, mixamo, posing, retarget, visibility
 
 
 EXPORT_ERROR = (AttributeError, RuntimeError, ValueError, OSError, ImportError, LinAlgError)
@@ -309,9 +309,13 @@ def draw_shot_rig_fbx_export(menu, _context):
 class SHOTRIG_OT_import_fbx(bpy.types.Operator, ImportHelper):
     bl_idname = "shot_rig.import_fbx"
     bl_label = "Import Shot_Rig FBX"
-    bl_description = "Import FBX animation and shapes without locking child translations with Connected"
+    bl_description = "Import FBX animation and shapes, optionally normalizing a Mixamo skeleton"
     bl_translation_context = localization.CONTEXT
     bl_options = {"UNDO"}
+    normalize_mixamo: bpy.props.BoolProperty(
+        name="Normalize Mixamo", default=False, translation_context=localization.CONTEXT,
+        description="Apply rotation and scale, remove the mixamorig: prefix and unused end bones, and connect the spine",
+    )
     restore_modifier_settings: bpy.props.BoolProperty(
         name="Restore Modifier Settings", default=True, translation_context=localization.CONTEXT,
         description="Restore supported Shot_Rig modifiers. Already baked modifiers remain disabled",
@@ -325,17 +329,29 @@ class SHOTRIG_OT_import_fbx(bpy.types.Operator, ImportHelper):
 
     def execute(self, context):
         existing = set(bpy.data.objects)
+        previous_actions = set(bpy.data.actions)
         if "FINISHED" not in bpy.ops.wm.fbx_import(filepath=self.filepath, anim_offset=0., use_custom_props=True):
             return {"CANCELLED"}
         active = context.view_layer.objects.active
         selected = list(context.selected_objects)
         try:
-            for rig in set(bpy.data.objects) - existing:
+            imported = set(bpy.data.objects) - existing
+            actions = set(bpy.data.actions) - previous_actions
+            mixamo.shift_zero_start(actions)
+            context.view_layer.update()
+            meshes = [o for o in imported if o.type == "MESH"]
+            single = sum(o.type == "ARMATURE" for o in imported) == 1
+            for rig in imported:
                 if rig.type == "MESH" and self.restore_modifier_settings:
                     for message in export_modifiers.restore(context, rig):
                         self.report({"WARNING"}, f"{rig.name}: {localization.report(message)}")
                 if rig.type != "ARMATURE":
                     continue
+                if self.normalize_mixamo:
+                    warning = mixamo.normalize(context, rig, actions if single else (), meshes)
+                    if not warning:
+                        continue
+                    self.report({"WARNING"}, localization.report(warning))
                 visibility.select_active(context, rig)
                 bpy.ops.object.mode_set(mode="EDIT")
                 try:

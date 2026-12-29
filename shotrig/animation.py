@@ -126,132 +126,108 @@ def animation_bake_frames(action, slot, source_names):
     )
     return sorted(frames)
 
-def spec_hierarchy_depth(spec, spec_by_source):
-    depth = 0
-    parent_name = spec.get("parent")
-    visited = set()
-    while parent_name and parent_name not in visited:
-        visited.add(parent_name)
-        parent_spec = spec_by_source.get(parent_name)
-        if parent_spec is None:
-            break
-        depth += 1
-        parent_name = parent_spec.get("parent")
-    return depth
+def hips_source(meta):
+    """Only a single top-level Hips can supply motion for the entire rig."""
+    if not meta or not meta.animation_data or not meta.animation_data.action:
+        return None
+    for name in ("Hips", "mixamorig:Hips"):
+        bone = meta.data.bones.get(name)
+        if bone and not bone.parent and not any(
+                other.name != name and not other.parent for other in meta.data.bones):
+            return name
+    return None
 
-def bake_switched_meta_animation(
-    meta_obj,
-    rig_obj,
-    source_action,
-    source_slot,
-    specs,
-    bone_map,
-):
-    switched_specs = [
-        spec
-        for spec in specs
-        if (
-            spec.get("copy_animation")
-            and spec.get("switch_direction")
-            and spec["source_name"] in bone_map
-        )
-    ]
-    if not switched_specs:
+
+def meta_bake_targets(rig, specs, bone_map, hips):
+    """A reversed pivot can drive both a reversed FK and a forward branch."""
+    targets = {}
+    for spec in specs:
+        source = spec["source_name"]
+        if source not in bone_map or not (spec.get("switch_direction") or source == hips):
+            continue
+        control = rig.pose.bones.get(bone_map[source])
+        if not control:
+            continue
+        parent = rig.pose.bones.get(_m_common.generated_bone_name(
+            _m_common.CTRL_PREFIX, spec["name"], "_Parent"))
+        # A joint shared by independent roots must not inherit just one
+        # branch's animation, even when its name matches that branch.
+        if parent and not parent.bone.get("shot_rig_shared_root") and (
+                spec.get("switch_direction") or parent in control.parent_recursive):
+            targets[parent.name] = source
+            if parent in control.parent_recursive:
+                # The FK inherits the entire delta. Keying it too would double it.
+                continue
+        targets[control.name] = source
+    return targets
+
+
+def bake_meta_controls(meta, rig, action, slot, targets, hips):
+    if not targets:
         return 0
-
-    frames = animation_bake_frames(
-        source_action,
-        source_slot,
-        {spec["source_name"] for spec in switched_specs},
-    )
+    # A reversed chain can inherit motion from a normally oriented parent
+    # whose keys extend beyond the child's own range.
+    sources = set(targets.values())
+    sources.update(p.name for name in tuple(sources) for p in meta.data.bones[name].parent_recursive)
+    frames = animation_bake_frames(action, slot, sources)
     if not frames:
         return 0
-
-    spec_by_source = {
-        spec["source_name"]: spec
-        for spec in specs
-    }
-    switched_specs.sort(
-        key=lambda spec: spec_hierarchy_depth(
-            spec,
-            spec_by_source,
-        )
-    )
     scene = bpy.context.scene
-    original_frame = scene.frame_current
-    original_subframe = scene.frame_subframe
-    keyed_bones = set()
-
+    original = scene.frame_current, scene.frame_subframe
+    controls = sorted((rig.pose.bones[n] for n in targets), key=lambda b: len(b.parent_recursive))
+    offsets = {b.name: meta.data.bones[targets[b.name]].matrix_local.inverted_safe()
+               @ b.bone.matrix_local for b in controls}
+    root = rig.pose.bones[_m_common.ROOT_BONE_NAME]
+    # Unapplied FBX armatures can be Y-up in local space. Extract travel
+    # on the scene ground plane, then convert it to Root's own axes.
+    basis = meta.matrix_world.to_3x3()
+    root_inverse = (basis @ root.bone.matrix_local.to_3x3()).inverted_safe()
+    previous = {}
+    origin = None
+    travel = []
     try:
         for frame in frames:
-            integer_frame = math.floor(frame)
-            scene.frame_set(
-                integer_frame,
-                subframe=frame - integer_frame,
-            )
-            depsgraph = bpy.context.evaluated_depsgraph_get()
-            evaluated_meta = meta_obj.evaluated_get(depsgraph)
-
-            for spec in switched_specs:
-                source_name = spec["source_name"]
-                target_name = bone_map[source_name]
-                source_pose = evaluated_meta.pose.bones.get(source_name)
-                source_rest = meta_obj.data.bones.get(source_name)
-                target_pose = rig_obj.pose.bones.get(target_name)
-                target_rest = rig_obj.data.bones.get(target_name)
-                if (
-                    source_pose is None
-                    or source_rest is None
-                    or target_pose is None
-                    or target_rest is None
-                ):
-                    continue
-
-                pose_delta = (
-                    source_pose.matrix
-                    @ source_rest.matrix_local.inverted_safe()
-                )
-                target_pose.matrix = (
-                    pose_delta
-                    @ target_rest.matrix_local
-                )
-                target_pose.rotation_mode = "QUATERNION"
-                target_pose.keyframe_insert(
-                    data_path="location",
-                    frame=frame,
-                    group=target_name,
-                )
-                target_pose.keyframe_insert(
-                    data_path="rotation_quaternion",
-                    frame=frame,
-                    group=target_name,
-                )
-                target_pose.keyframe_insert(
-                    data_path="scale",
-                    frame=frame,
-                    group=target_name,
-                )
-                keyed_bones.add(target_name)
+            integer = math.floor(frame)
+            scene.frame_set(integer, subframe=frame - integer)
+            pose = meta.evaluated_get(bpy.context.evaluated_depsgraph_get()).pose.bones
+            # Copy sampled matrices before evaluating any changes to the RIG.
+            goals = {b.name: pose[targets[b.name]].matrix @ offsets[b.name] for b in controls}
+            if hips:
+                position = pose[hips].head.copy()
+                if origin is None:
+                    origin = position.copy()
+                delta = basis @ (position - origin)
+                delta.z = 0.
+                root.location = root_inverse @ delta
+                travel.append(root.location.copy())
                 bpy.context.view_layer.update()
-    finally:
-        scene.frame_set(original_frame, subframe=original_subframe)
-
-    animation_data = rig_obj.animation_data
-    action = animation_data.action if animation_data else None
-    slot = animation_data.action_slot if animation_data else None
-    if action and slot:
-        for channelbag in iter_action_channelbags(action, slot):
-            for fcurve in channelbag.fcurves:
-                match = _m_weights.POSE_BONE_PATH_PATTERN.search(fcurve.data_path)
-                if match is None:
-                    continue
-                bone_name = match.group(1).replace(r"\"", '"').replace(r"\\", "\\")
-                if bone_name not in keyed_bones:
-                    continue
-                for point in fcurve.keyframe_points:
+            for bone in controls:
+                bone.rotation_mode = "QUATERNION"
+                bone.matrix = goals[bone.name]
+                if bone.name in previous:
+                    bone.rotation_quaternion.make_compatible(previous[bone.name])
+                previous[bone.name] = bone.rotation_quaternion.copy()
+                for path in ("location", "rotation_quaternion", "scale"):
+                    bone.keyframe_insert(data_path=path, frame=frame, group=bone.name)
+                bpy.context.view_layer.update()
+        if travel and any(point.length > 1e-6 for point in travel):
+            for frame, point in zip(frames, travel):
+                root.location = point
+                root.keyframe_insert(data_path="location", frame=frame, group=root.name)
+        elif travel:
+            root.location.zero()
+        anim = rig.animation_data
+        channels = {b.path_from_id(path) for b in controls
+                    for path in ("location", "rotation_quaternion", "scale")}
+        if travel:
+            channels.add(root.path_from_id("location"))
+        for curve in iter_action_fcurves(anim.action, anim.action_slot):
+            if curve.data_path in channels:
+                for point in curve.keyframe_points:
                     point.interpolation = "LINEAR"
-
-    return len(keyed_bones)
+    finally:
+        scene.frame_set(original[0], subframe=original[1])
+    return len(controls)
 
 def copy_meta_animation_to_rig(
     meta_obj,
@@ -301,11 +277,11 @@ def copy_meta_animation_to_rig(
         bpy.data.actions.remove(copied_action)
         return 0
 
-    switched_source_names = {
-        source_name
-        for source_name, spec in source_specs.items()
-        if spec.get("switch_direction")
-    }
+    hips = hips_source(meta_obj)
+    targets = meta_bake_targets(rig_obj, specs, bone_map, hips)
+    baked_sources = set(targets.values())
+    if hips not in baked_sources or not meta_obj.shot_rig_hips_to_root:
+        hips = None
     copied_curves = 0
     for channelbag in iter_action_channelbags(copied_action, copied_slot):
         for fcurve in list(channelbag.fcurves):
@@ -323,7 +299,7 @@ def copy_meta_animation_to_rig(
             property_name = path_suffix.split("[", 1)[0].split(".", 1)[0]
             if property_name in _m_weights.POSE_BONE_TRANSFORM_PROPERTIES:
                 source_spec = source_specs[source_name]
-                if source_name in switched_source_names:
+                if source_name in baked_sources:
                     channelbag.fcurves.remove(fcurve)
                     continue
                 is_root_bone = source_spec.get("parent") is None
@@ -370,14 +346,7 @@ def copy_meta_animation_to_rig(
 
     _m_common.delete_id_property(rig_obj, "shot_rig_animation_warning")
 
-    baked_bones = bake_switched_meta_animation(
-        meta_obj,
-        rig_obj,
-        source_action,
-        source_slot,
-        specs,
-        bone_map,
-    )
+    baked_bones = bake_meta_controls(meta_obj, rig_obj, source_action, source_slot, targets, hips)
     if baked_bones:
         _m_common.set_id_property(rig_obj, "shot_rig_baked_animation_bones", baked_bones)
     elif "shot_rig_baked_animation_bones" in rig_obj:

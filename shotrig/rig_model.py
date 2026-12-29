@@ -75,6 +75,29 @@ def base_parent_control_name(source_name):
     return _m_common.generated_bone_name(_m_common.CTRL_PREFIX, source_name, "_Parent")
 
 
+def shared_root_owners(specs):
+    """Share only real META roots at the same head, never a head/tail contact."""
+    groups = {}
+    for spec in specs:
+        if not spec.get("parent") and not spec.get("remove_parent"):
+            groups.setdefault(point_key(spec["head"]), []).append(spec)
+    owners = {}
+    for group in groups.values():
+        if len(group) < 2:
+            continue
+        # A hidden branch must not take the whole joint into Hidden.
+        # Prefer a central control when adding visible mirrored branches.
+        owner = min(group, key=lambda s: (
+            bool(s.get("hide_controls")),
+            bool(_m_common.bone_name_side(s["source_name"])),
+            bool(s.get("switch_direction")),
+            s["source_name"],
+        ))
+        for spec in group:
+            owners[spec["source_name"]] = owner["source_name"]
+    return owners
+
+
 def preview_base_parent_specs(meta_obj, rules, rule_map):
     """Read the geometry and settings needed for the base-parent plan without entering Edit Mode."""
     direct_names = {_m_shapes.resolved_rule_bone_name(meta_obj, rule) for rule in rules if rule.enabled}
@@ -90,6 +113,7 @@ def preview_base_parent_specs(meta_obj, rules, rule_map):
             "tail": bone.tail if meta_obj.mode == "EDIT" else bone.tail_local,
             "use_ik": bool(rule.ik and not rule.target), "use_fk": bool(rule.fk and not rule.target),
             "switch_direction": bool(rule.switch_direction), "is_direct_rule": direct,
+            "hide_controls": rule_hides_generated_features(meta_obj, rule, name),
             "remove_parent": direct and rule.relations and rule.remove_parent,
             "rule_uid": rule.bone_uid,
         }
@@ -107,7 +131,8 @@ def planned_base_parent_controls(spec_by_source):
             required.add(spec["parent"])
         if name in joint_sources and needs_switch_fk_proxy(spec):
             required.add(name)
-    return {base_parent_control_name(name) for name in required}
+    owners = shared_root_owners(specs)
+    return {base_parent_control_name(owners.get(name, name)) for name in required}
 
 def reverse_edit_bone_direction(edit_bone):
     head = edit_bone.head.copy()
@@ -468,7 +493,7 @@ def validate_rules(meta_obj, rules):
                         "Add a separate Bone Block at the beginning of each independent branch.",
                     )
                 )
-            if ik_chain_is_straight(meta_obj, chain_names):
+            if ik_chain_is_straight(meta_obj, chain_names) and _m_mixamo.limb_hint(meta_obj, chain_names) is None:
                 errors.append(
                     ik_validation_message(
                         f"IK chain '{rule.bone_name}' is completely straight.",
@@ -592,7 +617,7 @@ def cached_preview_generation_statistics(meta_obj, rules):
               "tweak bb_handles bbone_segments subdivide relations hide_generated hide_parent "
               "hide_children exclude_hidden_def switch_direction target_connector switch_parent remove_parent").split()
     signature = (tuple(tuple(getattr(rule, field) for field in fields) for rule in rules),
-                 tuple((bone.name, bone.parent.name if bone.parent else "", bone.use_connect,
+                 tuple((bone.name, bone.parent.name if bone.parent else "",
                         tuple(bone.head if meta_obj.mode == "EDIT" else bone.head_local),
                         tuple(bone.tail if meta_obj.mode == "EDIT" else bone.tail_local))
                        for bone in _m_shapes.meta_bone_collection(meta_obj)))
@@ -912,7 +937,6 @@ def collect_meta_bones(context, meta_obj, rules):
                 "tail": edit_bone.tail.copy(),
                 "roll": edit_bone.roll,
                 "parent": edit_bone.parent.name if edit_bone.parent else None,
-                "use_connect": bool(edit_bone.parent and edit_bone.use_connect),
                 "use_deform": (
                     rule.deform and not (
                         hide_deform and getattr(rule, "exclude_hidden_def", True)
@@ -1029,6 +1053,7 @@ def collect_meta_bones(context, meta_obj, rules):
 from . import collections as _m_collections
 from . import common as _m_common
 from . import localization as _m_localization
+from . import mixamo as _m_mixamo
 from . import pairing as _m_pairing
 from . import posing as _m_posing
 from . import shapes as _m_shapes

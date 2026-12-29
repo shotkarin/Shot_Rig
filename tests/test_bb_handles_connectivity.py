@@ -67,12 +67,12 @@ def main():
     def check(rig, source, preserve):
         segments = addon.rig_deform_segment_map(rig)[source]
         original = data.bones[source]
-        expected_locks = (True,) * 3 if original.use_connect else tuple(meta.pose.bones[source].lock_location)
+        expected_locks = tuple(meta.pose.bones[source].lock_location)
         assert tuple(rig.pose.bones[f"FK-{source}"].lock_location) == expected_locks
         for i, name in enumerate(segments):
             bone = rig.data.bones[name]
             handles = source != "Single"
-            assert bone.use_connect == (i > 0 or original.use_connect), name
+            assert bone.use_connect == (i > 0), name
             assert (bone.bbone_custom_handle_start is not None) == handles, name
             assert (bone.bbone_custom_handle_end is not None) == handles, name
             assert bone.bbone_handle_type_start == ("TANGENT" if handles else "AUTO"), name
@@ -109,7 +109,7 @@ def main():
         return (after - before).length
 
     assert abs(move_head("Auto") - 0.05) < 1e-6
-    assert move_head("Handled") < 1e-6
+    assert abs(move_head("Handled") - 0.05) < 1e-6
 
     addon.switch_to_object_mode(context)
     addon.select_active(context, meta)

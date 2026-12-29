@@ -1044,6 +1044,11 @@ def apply_ik_stretch(context, rule, props=None):
         return False
     rig_obj.update_tag()
     stretch_value = 0.05 if stretch_enabled else 0.0
+    ik_share = 1.0
+    if rule_uses_system_switch_property(rule):
+        blend = _m_posing.runtime_ik_fk_value(rig_obj, rule)
+        ik_share = (1.0 - abs(2.0 * blend - 1.0) if rule.fk and rule.spline_ik
+                    else blend if rule.fk else 1.0 - blend)
     follow_names = _m_posing.stretch_follow_chain_names(
         props.meta_object,
         rule,
@@ -1074,7 +1079,7 @@ def apply_ik_stretch(context, rule, props=None):
                     )
                 if driver_fcurve is None:
                     copy_scale.mute = False
-                    copy_scale.influence = 1.0 if stretch_enabled else 0.0
+                    copy_scale.influence = float(stretch_enabled and ik_share > 0.0)
             connection = org_pose_bone.constraints.get(
                 "No Stretch Connection"
             )
@@ -1086,7 +1091,7 @@ def apply_ik_stretch(context, rule, props=None):
                     )
                 if driver_fcurve is None:
                     connection.influence = (
-                        0.0 if stretch_enabled else 1.0
+                        0.0 if stretch_enabled else ik_share
                     )
 
     if rig_obj.mode == "POSE":

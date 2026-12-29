@@ -19,6 +19,8 @@ def verify_stretch(addon, subdivisions):
     foot.tail = foot.head + Vector((0.35, -0.2, 0.15))
     foot.use_connect = True
     bpy.ops.object.mode_set(mode="OBJECT")
+    for name in ("Bone.002", "Foot.R"):
+        meta.pose.bones[name].lock_location = (True,) * 3
     props = context.scene.shot_rig_props
     addon.switch_stored_rig_context(props, meta_obj=meta)
     for name in ("Bone.001", "Foot.R"):

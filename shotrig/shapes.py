@@ -883,26 +883,26 @@ def multiply_custom_shape_scale(pose_bone, factor):
         for value in pose_bone.custom_shape_scale_xyz
     )
 
-def ik_target_shape_spec(root_spec, successor_spec=None):
+def ik_target_shape_spec(root_spec, successor_spec=None, *, kind="ik"):
     if successor_spec is None:
         return root_spec
 
     shape_spec = dict(successor_spec)
     shape_spec["shape_rule_source"] = root_spec["source_name"]
-    shape_spec["shape_recipe_mode"] = "ik_target"
+    shape_spec["shape_recipe_mode"] = "ik_target" if kind == "ik" else "spl_follow"
     shape_spec["shapes"] = dict(root_spec.get("shapes", {}))
-    ik_settings = dict(
-        root_spec.get("shapes", {}).get("ik", {})
+    settings = dict(
+        root_spec.get("shapes", {}).get(kind, {})
     )
     successor_fk_settings = (
         successor_spec.get("shapes", {}).get("fk", {})
     )
     # This target takes the place of the successor's FK control. Match its
-    # widget and offsets while retaining the IK palette to distinguish modes.
+    # widget and offsets while retaining the system palette to distinguish modes.
     for key in ("object", "scale", "rotation", "translation_y_factor"):
         if key in successor_fk_settings:
-            ik_settings[key] = successor_fk_settings[key]
-    shape_spec["shapes"]["ik"] = ik_settings
+            settings[key] = successor_fk_settings[key]
+    shape_spec["shapes"][kind] = settings
     return shape_spec
 
 def spline_target_shape_spec(root_spec, successor_spec=None):

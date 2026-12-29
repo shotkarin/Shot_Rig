@@ -11,7 +11,7 @@ import zlib
 bl_info = {
     "name": "Shot_Rig",
     "author": "shot_karin",
-    "version": (0, 77, 0),
+    "version": (0, 78, 5),
     "blender": (5, 2, 0),
     "location": "View3D > Sidebar > Shot_Rig",
     "description": (
@@ -399,6 +399,8 @@ SHOT_RIG_MANAGED_CONSTRAINT_NAMES = {
     "Tweak Curve Sample",
     SUBDIVIDE_BB_SCALE_CONSTRAINT,
     "FK Copy Transforms",
+    "FK Joint Offset",
+    "No Stretch Connection",
     "IK Copy Transforms",
     "IK Rotation Blend",
     "IK Follow Copy Transforms",
@@ -417,7 +419,7 @@ SHOT_RIG_MANAGED_CONSTRAINT_NAMES = {
 DEFAULT_SHAPE_SETTINGS = {
     "fk": ("WGT-Circle", "THEME01"),
     "ik": ("WGT-Circle", "THEME03"),
-    "spl": ("WGT-SimpleSphere", "THEME02"),
+    "spl": ("WGT-SimpleSphere", "THEME07"),
     "tweak": ("WGT-SimpleSphere", "THEME04"),
     "bb": ("WGT-Pyramid", "THEME11"),
     "tgt": ("WGT-SimpleSphere", "THEME09"),
@@ -464,6 +466,7 @@ RIG_META_CONSTRAINT_MAP_KEY = "shot_rig_meta_constraint_map"
 RIG_UNRESOLVED_DRIVER_TARGETS_KEY = "shot_rig_unresolved_driver_targets"
 
 TECHNICAL_POSE_PROPERTY_NAMES = frozenset({
+    "lockInfluenceWeights",
     "original_name",
     "rigify_parameters",
     "rigify_type",

@@ -1624,7 +1624,7 @@ class SHOTRIG_OT_generate(bpy.types.Operator):
             status += f"\nMETA Pose drivers copied: {copied_pose_drivers}"
         if baked_bones:
             status += (
-                "\nSwitch Direction animation baked: "
+                "\nMETA animation baked: "
                 f"{baked_bones} control bone"
                 f"{'' if baked_bones == 1 else 's'}"
             )

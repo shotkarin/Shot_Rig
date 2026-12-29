@@ -254,7 +254,8 @@ def main():
     assert stats["ik_systems"] == 0, stats
     assert stats["spl_bones"] == 0, stats
     assert stats["spl_systems"] == 0, stats
-    assert stats["tgt"] == 3, stats
+    # Body and WorldSpace share a META head; their ORGs remain distinct switch targets.
+    assert stats["tgt"] == 2, stats
 
     stats_body_rule = next(
         rule for rule in props.bone_rules
@@ -331,9 +332,9 @@ def main():
     )
     module.ensure_rig_pair_identity(meta, rig)
     props.rig_object = rig
-    assert len(
-        [bone for bone in rig.data.bones if bone.name.startswith("CTRL-")]
-    ) == stats["tgt"]
+    controls = {bone.name for bone in rig.data.bones if bone.name.startswith("CTRL-")}
+    assert controls == {"CTRL-Body_Parent", "CTRL-EyeTarget"}, controls
+    assert len(controls) == stats["tgt"]
 
     fk_data_bone = rig.data.bones["FK-Head"]
     assert fk_data_bone.parent is None

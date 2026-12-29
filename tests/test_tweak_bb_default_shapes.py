@@ -29,6 +29,7 @@ def main():
     assert rule.tweak and rule.bb_handles
     assert (rule.tweak_shape_object, rule.bb_shape_object) == ("WGT-SimpleSphere", "WGT-Pyramid")
     assert rule.tgt_shape_color == "THEME09"
+    assert rule.spl_shape_color == "THEME07"
     addon.switch_to_object_mode(context)
     assert bpy.ops.shot_rig.generate() == {"FINISHED"}, props.status_message
     rig = props.rig_object

@@ -16,11 +16,15 @@ class RenameTest(unittest.TestCase):
         self.rule = NS(id_data=NS(shot_rig_props=self.props), is_collection_block=False,
                        bone_name="Thigh.L", block_label="Нога.L", bone_uid="stable-uid",
                        rig_chain_name="Нога.L", rig_chain_inherited_name="Нога.L",
-                       switch_parent_ui_name="Custom parent label")
+                       switch_parent_ui_name="Custom parent label", snap_parent="Thigh.L")
         self.props.bone_rules.append(self.rule)
         self.saved = []
         self.conflict = None
         self.env = {
+            "SNAP_REFERENCE_FIELDS": next(
+                ast.literal_eval(node.value) for node in tree.body
+                if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "SNAP_REFERENCE_FIELDS"
+            ),
             "IS_UNDOING_SHOT_RIG": False,
             "IS_SYNCING_RULE_NAMES": False, "IS_UPDATING_RULE_DEPENDENCIES": False,
             "bpy": NS(data=NS(objects=[]), context=NS()),
@@ -45,6 +49,7 @@ class RenameTest(unittest.TestCase):
         self.assertEqual(self.rule.block_label, "Нога.R")
         self.assertEqual(self.rule.bone_uid, "stable-uid")
         self.assertEqual(self.rule.rig_chain_name, "Нога.R")
+        self.assertEqual(self.rule.snap_parent, "Нога.R")
         self.assertEqual(self.rule.switch_parent_ui_name, "Custom parent label")
         self.assertTrue(self.saved)
         self.assertFalse(self.env["IS_SYNCING_RULE_NAMES"])

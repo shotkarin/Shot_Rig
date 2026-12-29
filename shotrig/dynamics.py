@@ -4,6 +4,7 @@
 """Realtime FK and Tweak simulation. Never modify animated input channels."""
 
 from collections import OrderedDict
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 import json
 from math import ceil, exp, pi
@@ -24,6 +25,7 @@ TWEAK_BAKED = "shot_rig_tweak_baked"
 INFLUENCE_PREFIX = "shot_rig_fk_influence_"
 INFLUENCE_PREFIXES = (INFLUENCE_PREFIX, tweak_dynamics.PREFIX)
 _states = {}
+_snapping_fk = {}
 _rig_names = {}
 _indexed = False
 _busy = False
@@ -285,6 +287,36 @@ def _write_helper(target, translation, rotation):
     return changed
 
 
+@contextmanager
+def match_fk_pose(rig, sources):
+    """Treat the matched FK controls as a new starting pose, not an impulse."""
+    if not sources or CONFIG not in rig or is_baked(rig, "FK"):
+        yield
+        return
+    names = {common.existing_control_bone_name(rig, common.FK_PREFIX, source) for source in sources}
+    uid = rig.session_uid
+    state = _states.get(uid)
+    links = state.links if state and _live(rig, uid, state) else json.loads(rig[CONFIG])
+    if not any(link[0] in names for link in links):
+        yield
+        return
+    previous = _snapping_fk.get(uid)
+    _snapping_fk[uid] = names
+    try:
+        # A repeat snap can leave every FK input unchanged while a spring
+        # still has velocity. Don't reuse that frame's cached offsets.
+        if state:
+            state.inputs = ()
+            state.history.clear()
+        rig.update_tag(refresh={"OBJECT", "DATA"})
+        yield
+    finally:
+        if previous is None:
+            _snapping_fk.pop(uid, None)
+        else:
+            _snapping_fk[uid] = previous
+
+
 def _solve(rig, state, inputs, world, dt, replay=None):
     inverse = world.inverted_safe()
     shifted = {}
@@ -292,6 +324,7 @@ def _solve(rig, state, inputs, world, dt, replay=None):
     resolved = {}
     moving = False
     changed = False
+    matching = _snapping_fk.get(rig.session_uid, ())
     for link, (start, end, influence, radius) in zip(state.links, inputs):
         name, helper, parent, key, stiffness, damping, gravity, response = link
         offset = shifted.get(parent, Vector())
@@ -299,7 +332,13 @@ def _solve(rig, state, inputs, world, dt, replay=None):
         axis = end - start
         rotation = Quaternion()
         tip = head + axis
-        if replay is not None and name in replay:
+        if name in matching:
+            # The operator updates the graph between individual bones. Keep
+            # helpers neutral until followers have been fitted as well.
+            offset = Vector()
+            tip = end
+            particles[name] = (end.copy(), Vector())
+        elif replay is not None and name in replay:
             # A contact is a final, already blended orientation. Reusing the
             # projected point as spring input here would apply Influence twice.
             rotation, tip = replay[name]

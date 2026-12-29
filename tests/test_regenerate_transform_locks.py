@@ -71,8 +71,6 @@ for keep in (False, True):
                          ("CTRL-Handle", "Handle"), ("IK-Base.L", "Base.L"), ("IK-Tip.L", "Tip.L"),
                          ("IK-Tip_Target.L", "Tip.L")):
         values = locks(meta.pose.bones[source])
-        if name.startswith("FK-") and meta.data.bones[source].use_connect:
-            values = ((True,) * 3, *values[1:])
         expected[name] = values
         assert locks(rig.pose.bones[name]) == values, (keep, name, locks(rig.pose.bones[name]), values)
     assert snapshot() == expected

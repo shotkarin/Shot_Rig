@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "shot_rig"
-version = "0.77.0"
+version = "0.78.5"
 name = "Shot_Rig"
 tagline = "Procedural modular auto-rigging and animation toolkit"
 maintainer = "shot_karin"
@@ -54,6 +54,7 @@ paths = [
   "shotrig/localization.py",
   "shotrig/locales/ru_RU.json",
   "shotrig/mechanics.py",
+  "shotrig/mixamo.py",
   "shotrig/operators.py",
   "shotrig/orientation.py",
   "shotrig/pairing.py",

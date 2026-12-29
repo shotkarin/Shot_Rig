@@ -99,7 +99,7 @@ def main():
     assert deform.parent.name == "Root" and not deform.use_connect
     assert deform.head_local == meta.data.bones["Body"].head_local
     assert deform.tail_local == meta.data.bones["Body"].tail_local
-    assert rig.data.bones["DEF-Chest"].use_connect
+    assert not rig.data.bones["DEF-Chest"].use_connect
     assert rig.data.bones["DEF-Chest"].head_local == deform.tail_local
     control = rig.pose.bones["FK-Body"]
     assert not any(control.lock_location)

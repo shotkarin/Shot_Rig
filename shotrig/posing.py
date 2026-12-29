@@ -46,32 +46,21 @@ def keyframe_rig_system_property(rig_obj, key):
         group=str(key),
     )
 
-def keyframe_rig_system_properties(rig_obj):
+def rig_system_channels(rig_obj):
     if rig_obj is None:
-        return 0
-    keyed = 0
+        return
     for key in tuple(rig_obj.keys()):
         if is_shot_rig_system_property_key(key):
             if key.startswith(_m_dynamics.INFLUENCE_PREFIXES) and _m_dynamics.is_baked(
                     rig_obj, "TWEAK" if key.startswith(_m_dynamics.tweak_dynamics.PREFIX) else "FK"):
                 continue
-            try:
-                keyframe_rig_system_property(rig_obj, key)
-                keyed += 1
-            except (TypeError, ValueError, RuntimeError):
-                pass
-    for bone, key in _m_dynamics.live_bone_factors(rig_obj):
-        try:
-            keyed += int(bone.keyframe_insert(data_path=_m_common.id_property_path(key), group=bone.name))
-        except (TypeError, ValueError, RuntimeError):
-            pass
-    return keyed
+            yield rig_obj, key
+    yield from _m_dynamics.live_bone_factors(rig_obj)
 
-def keyframe_generated_custom_properties(rig_obj, meta_obj, rules):
-    """Key animator-facing META properties transferred into generated UI."""
+def generated_custom_channels(rig_obj, meta_obj, rules):
+    """Animator-facing META properties transferred into the generated UI."""
     if rig_obj is None or rig_obj.type != "ARMATURE":
-        return 0
-    keyed = 0
+        return
     seen = set()
     for block_kind, _index, rule in _m_blocks.generated_ui_block_entries(rules):
         if block_kind != "PROPERTIES":
@@ -88,15 +77,23 @@ def keyframe_generated_custom_properties(rig_obj, meta_obj, rules):
             if identity in seen:
                 continue
             seen.add(identity)
-            try:
-                pose_bone.keyframe_insert(
-                    data_path=_m_common.id_property_path(property_name),
-                    group=pose_bone.name,
-                )
-                keyed += 1
-            except (AttributeError, KeyError, TypeError, ValueError, RuntimeError):
-                pass
+            yield pose_bone, property_name
+
+def insert_ui_keys(channels):
+    keyed = 0
+    for owner, key in channels:
+        try:
+            group = str(key) if isinstance(owner, bpy.types.Object) else owner.name
+            keyed += int(owner.keyframe_insert(data_path=_m_common.id_property_path(key), group=group))
+        except (AttributeError, KeyError, TypeError, ValueError, RuntimeError):
+            pass
     return keyed
+
+def keyframe_rig_system_properties(rig_obj):
+    return insert_ui_keys(rig_system_channels(rig_obj))
+
+def keyframe_generated_custom_properties(rig_obj, meta_obj, rules):
+    return insert_ui_keys(generated_custom_channels(rig_obj, meta_obj, rules))
 
 def id_property_data_path(key):
     return f'["{str(key).replace(chr(92), chr(92) + chr(92)).replace(chr(34), chr(92) + chr(34))}"]'
@@ -908,19 +905,6 @@ def sampled_chain_points_from_matrices(rig_obj, chain, org_matrices, count):
         )
     return sampled
 
-def nearest_chain_matrix(point, rig_obj, chain, org_matrices):
-    nearest_matrix = None
-    nearest_distance = math.inf
-    for org_name in org_segment_names_for_sources(rig_obj, chain):
-        matrix = org_matrices.get(org_name)
-        if matrix is None:
-            continue
-        distance = (matrix.translation - point).length_squared
-        if distance < nearest_distance:
-            nearest_distance = distance
-            nearest_matrix = matrix
-    return nearest_matrix
-
 def snap_spline_controls_to_matrices(
     context,
     rig_obj,
@@ -937,15 +921,29 @@ def snap_spline_controls_to_matrices(
         len(control_names),
     )
     changed_bones = []
-    for control_name, point in zip(control_names, points):
+    segments = org_segment_names_for_sources(rig_obj, chain)
+    if not segments or len(points) != len(control_names):
+        return []
+    for i, (control_name, point) in enumerate(zip(control_names, points)):
         pose_bone = rig_obj.pose.bones.get(control_name)
         if pose_bone is None:
             continue
-        reference_matrix = (
-            nearest_chain_matrix(point, rig_obj, chain, org_matrices)
-            or pose_bone.matrix
-        )
-        matrix = matrix_without_scale(reference_matrix)
+        # A Hook rotates the Bezier handles relative to their rest tangent.
+        # SPL point bones need not have their Y axis along that tangent.
+        matrix = pose_bone.bone.matrix_local.copy()
+        if i == 0 or i == len(points) - 1:
+            name = segments[0 if i == 0 else -1]
+            rest = rig_obj.data.bones[name].matrix_local.col[1].xyz
+            desired = org_matrices.get(name, rig_obj.data.bones[name].matrix_local).col[1].xyz
+        else:
+            before = rig_obj.data.bones.get(control_names[i - 1])
+            after = rig_obj.data.bones.get(control_names[i + 1])
+            if not before or not after:
+                continue
+            rest = after.head_local - before.head_local
+            desired = points[i + 1] - points[i - 1]
+        if rest.length > 1e-8 and desired.length > 1e-8:
+            matrix = rest.rotation_difference(desired).to_matrix().to_4x4() @ matrix
         matrix.translation = point
         set_pose_location_rotation(pose_bone, matrix)
         changed_bones.append(pose_bone)
@@ -1425,8 +1423,47 @@ def snap_follow_controls(context, rig_obj, prefix, sources, org_matrices, *, pre
     return changed
 
 
-def snap_fk_chain_to_matrices(context, rig_obj, chain, org_matrices, *, transfer_stretch=False, followers=False,
-                              preferred=()):
+def spline_fk_matrix(rig_obj, source, fk, matrices, first):
+    # One straight FK bone represents the entire curved span, not just
+    # its first ORG subdivision. Preserve the two joints and the twist.
+    tail = org_source_tail_position(rig_obj, source, matrices)
+    if tail is None or fk.bone.length < 1e-8:
+        return first
+    chord = tail - first.translation
+    axis = first.col[1].xyz
+    if min(chord.length, axis.length) < 1e-8:
+        return first
+    result = axis.rotation_difference(chord).to_matrix().to_4x4() @ first
+    result.translation = first.translation
+    result.col[1].xyz = chord / fk.bone.length
+    return result
+
+
+def mixed_fk_joint_matrices(rig, chain, matrices):
+    """Keep the shared Tweak joint, not the gap between blended ORG transforms."""
+    result = matrices.copy()
+    for parent, source in zip(chain, chain[1:]):
+        point = rig.pose.bones.get(_m_common.TWEAK_MERGED_PREFIX + source)
+        offset = point.constraints.get("FK Joint Offset") if point else None
+        name = _m_common.ORG_PREFIX + source
+        if not offset or offset.mute or name not in matrices or not point.parent:
+            continue
+        fk = rig.pose.bones.get(offset.subtarget)
+        upstream = matrices.get(point.parent.name)
+        joint = org_source_tail_position(rig, parent, matrices)
+        if not fk or upstream is None or joint is None:
+            continue
+        # A manual FK translation contributes only its original share. The
+        # Tweak's own animated channels stay on the Tweak, never on FK.
+        basis = upstream.to_3x3() @ point.parent.bone.matrix_local.to_3x3().inverted()
+        first = matrices[name].copy()
+        first.translation = joint + (basis @ fk.bone.matrix_local.to_3x3() @ fk.location) * offset.influence
+        result[name] = spline_fk_matrix(rig, source, fk, matrices, first)
+    return result
+
+
+def snap_fk_chain_to_matrices(context, rig_obj, chain, org_matrices, *, transfer_stretch=False,
+                              followers=False, from_spline=False, preferred=()):
     mute_states = set_fk_damped_track_muted(rig_obj, chain, True)
     changed_bones = []
     try:
@@ -1441,7 +1478,10 @@ def snap_fk_chain_to_matrices(context, rig_obj, chain, org_matrices, *, transfer
                     changed_bones.append(fk)
                     continue
                 if transfer_stretch:
-                    match_stretched_fk_matrix(context, rig_obj, fk, org_matrices[org_name])
+                    desired = org_matrices[org_name]
+                    if from_spline:
+                        desired = spline_fk_matrix(rig_obj, bone_name, fk, org_matrices, desired)
+                    match_stretched_fk_matrix(context, rig_obj, fk, desired)
                 else:
                     match_snap_control_matrix(context, rig_obj, fk, org_matrices[org_name], fk=True)
                 changed_bones.append(fk)
@@ -1459,11 +1499,7 @@ def snap_fk_chain_to_matrices(context, rig_obj, chain, org_matrices, *, transfer
             else ""
         )
         end_matrix = org_matrices.get(end_segment_name)
-        if transfer_stretch and end_matrix is not None:
-            # The source length is already included in the matrix.
-            end_position = end_matrix @ Vector((0.0, rig_obj.data.bones[end_segment_name].length, 0.0))
-        else:
-            end_position = org_source_tail_position(rig_obj, end_name, org_matrices)
+        end_position = org_source_tail_position(rig_obj, end_name, org_matrices)
         if terminal and end_matrix is not None and end_position is not None:
             terminal_matrix = matrix_without_scale(end_matrix)
             terminal_matrix.translation = end_position
@@ -2498,8 +2534,10 @@ class SHOTRIG_OT_snap_ik_fk(bpy.types.Operator):
         if (self.direction == "FK_TO_IK" and source_label == "FK" and target_label == "IK"
                 and _reuse_matching_ik(context, rig_obj, rule, chain, follow_chain, org_matrices, shared)):
             return {"FINISHED"}
-        result = self.match_pose(context, rig_obj, rule, chain, follow_chain, org_matrices,
-                                 self.direction, source_label, target_label, shared=shared)
+        matched_fk = (*chain, *follow_chain) if self.direction == "IK_TO_FK" else ()
+        with _m_dynamics.match_fk_pose(rig_obj, matched_fk):
+            result = self.match_pose(context, rig_obj, rule, chain, follow_chain, org_matrices,
+                                     self.direction, source_label, target_label, shared=shared)
         return {"CANCELLED"} if result is None else {"FINISHED"}
 
     @staticmethod
@@ -2518,7 +2556,10 @@ class SHOTRIG_OT_snap_ik_fk(bpy.types.Operator):
         successor_name = follow_chain[0] if follow_chain else ""
         changed = []
 
-        transfer_stretch = (
+        if direction == "IK_TO_FK" and source_label == "MIXED":
+            org_matrices = mixed_fk_joint_matrices(rig_obj, chain, org_matrices)
+        from_spline = direction == "IK_TO_FK" and source_label == "SPL"
+        transfer_stretch = from_spline or (
             direction == "IK_TO_FK"
             and (baking or (source_label == "IK" and rig_obj.get(_m_visibility.stretch_property_key(rule), False)))
             and any(
@@ -2547,6 +2588,7 @@ class SHOTRIG_OT_snap_ik_fk(bpy.types.Operator):
                     chain,
                     org_matrices,
                     transfer_stretch=transfer_stretch,
+                    from_spline=from_spline,
                 )
                 if not (transfer_stretch or baking):
                     switch(0.0)
@@ -3240,6 +3282,37 @@ class SHOTRIG_OT_key_controls(bpy.types.Operator):
         if retarget_owner:
             _m_retarget.set_retarget_status(retarget_owner, message)
         return {"FINISHED"}
+
+class SHOTRIG_OT_delete_control_keys(bpy.types.Operator):
+    bl_idname = "shot_rig.delete_control_keys"
+    bl_label = "Delete Key"
+    bl_description = "Delete only Shot_Rig UI keys at the current frame in the active Action slot"
+    bl_options = {"UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return SHOTRIG_OT_key_controls.poll(context)
+
+    def execute(self, context):
+        props = _m_common.get_props(context)
+        rig = _m_pairing.current_pose_rig(context, props)
+        ad = rig.animation_data
+        deleted = 0
+        if ad and ad.action and ad.action_slot:
+            # Do not run channel migration here: that could affect other frames.
+            frame = context.scene.frame_current + context.scene.frame_subframe
+            for channels in (rig_system_channels(rig),
+                             generated_custom_channels(rig, props.meta_object, props.bone_rules)):
+                for owner, key in channels:
+                    try:
+                        deleted += int(owner.keyframe_delete(data_path=_m_common.id_property_path(key), frame=frame))
+                    except (KeyError, TypeError, ValueError, RuntimeError):
+                        continue
+        message = f"Shot_Rig UI properties unkeyed at current frame: {deleted}."
+        _m_common.set_status(context, message, False)
+        _m_retarget.set_retarget_status(_m_retarget.retarget_context_rig(context) or rig, message)
+        return {"FINISHED"}
+
 
 def object_or_pose_bake_rig(context):
     if context.mode not in {"OBJECT", "POSE"}:

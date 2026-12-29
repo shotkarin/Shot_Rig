@@ -4,7 +4,7 @@
 
 | System | Use it for |
 | --- | --- |
-| **FK** | Rotate links from parent to child. For a child with **Connected** on **META**, **FK** location is locked but rotation is not. |
+| **FK** | Rotate links from parent to child. To move a joint, select the child control and press **G**. Translation is independent of **IK Stretch** and **Connected**. Check **Location** locks on **META**. |
 | **IK** | Place an end target and guide the bend with the pole. Start with a bent limb. |
 | **Spline IK** | Bend a chain along a curve. **Middle Controls** counts intermediate controls. At zero (**No Middle**), both ends remain. |
 | **Simple Control** | Independent **CTRL** instead of an **FK**, **IK** or spline system. Turn off all three systems first. |
@@ -13,11 +13,22 @@
 
 A **system button** changes the active system. A **magnet** first matches the destination controls to the current pose. From **FK**, click the magnet **under IK** to keep the hand in place. Check the match percentage in **Info**. At a blended slider position no single source is active, so there is no magnet. For a sequence use [Shot_Retarget → RIG Controls Bake](bake.md).
 
+When switching **IK → FK**, the magnet also transfers chain stretch. Leave **Scale** unlocked on the **FK** controls when using **IK Stretch**. You can leave **FK Dynamics** on: simulation resumes from the matched pose. If **IK Stretch** or **IK Rotation** stopped responding after you added **FK** to an older **IK** system, run **Generate RIG** to rebuild the drivers.
+
 When switching **FK → IK**, the magnet checks whether the existing **IK** target and pole already reproduce the chain and foot pose. If so, they stay in place even when the target is out of reach. If you edited only the toes, the magnet matches them separately. Changing the leg or foot pose triggers the usual target and pole fit. The magnet does not reset **Foot Roll**.
 
+For **FK → SPL** and **IK → SPL**, the magnet fits the curve points and handle directions to the pose. **SPL → FK** measures each link between its endpoints even when **IK Stretch** is off. Unlock **Scale** on the **FK** controls to transfer length. For **SPL → IK**, check the intermediate joints: one **IK** target cannot always reproduce every bend in the curve. Without **IK Stretch**, targets beyond the chain length are out of reach.
+
 - **IK Stretch** lets the chain reach beyond its normal length. **IK Rotation** follows target rotation at the end of the chain. For a change on frame 20, key the off state on 19 first.
-- **Insert Key** records panel properties such as system, parent, influence and stretch. Key the transforms of moving controls separately.
+- **Insert Key** records panel properties such as system, parent, influence, stretch and custom properties. Key control transforms separately.
+- **Delete Key** removes keys for those same properties only at the current frame in the active **Action** slot. It leaves location, rotation and scale keys, other frames and other slots untouched.
 - **Visibility** groups Control, **Deform**, **Tweak**, **BB** and Hidden. **Control** also toggles **Root**, even on rigs with no other control systems. Showing **Control** does not activate an inactive system. In Pose Mode the system eye hides its settings and bones. The header and sibling systems stay visible. Showing the system respects the current FK/IK mode and layer visibility. The collection eye controls the entire group and its bones. Reordering here does not reorder **META** or reparent bones.
+
+In **FK**, key **Location**, **Rotation** and **Scale** on the control itself. Blender interpolates each channel according to its curve in the **Graph Editor**. **IK Stretch** is an on/off switch for **IK**: its keys do not affect motion in **FK**. If the motion steps between poses, check whether the keys use **Constant** interpolation.
+
+Moving a joint shared by two **Tweak** endpoints in the same chain reshapes both adjacent links.
+
+For rigs built before **0.78.5**, save a backup and run **Generate RIG** once. The fast **Regenerate RIG** command does not rebuild constraints and drivers.
 
 The **Generated RIG** dot follows the active controller, including in a multi-selection. Selecting **Root** or a bone without a system keeps the previous dot. This does not change the **FK/IK** blend. **Tweak** and **BB** visibility is independent, but **Shot_Retarget** still bakes them together.
 

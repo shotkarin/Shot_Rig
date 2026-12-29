@@ -181,6 +181,13 @@ def main():
         rig.data.edit_bones[name].parent = rig.data.edit_bones["CTRL-Roll.R"]
         bpy.ops.object.mode_set(mode="OBJECT")
 
+    # Current rigs use explicit IK Target Setup: a manual reparent alone
+    # must not survive Generate. Only a pre-migration owner uses Relations.
+    assert props.bone_rules[1].snap_migrated
+    reparent_goal()
+    generate()
+    assert rig.data.bones[name].parent.name == "Root"
+    props.bone_rules[1].snap_migrated = False
     reparent_goal()
     generate()
     assert rig.data.bones[name].parent.name == "CTRL-Roll.R"

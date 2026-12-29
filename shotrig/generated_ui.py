@@ -118,8 +118,25 @@ def generated_ui_move_plan(nodes, key, direction):
             return destination, nodes[destination]["children"]+[key]
     return None
 
+def visible_generated_entries(props, rig_obj):
+    """Old rigs can still advertise property groups made entirely of FBX metadata."""
+    entries = _m_blocks.generated_ui_block_entries(props.bone_rules)
+    if not any(kind == "PROPERTIES" for kind, _, _ in entries):
+        return entries
+    properties = _m_constraints.rig_custom_property_map(rig_obj)
+    visible = []
+    for kind, index, rule in entries:
+        if kind == "PROPERTIES":
+            name = _m_shapes.resolved_rule_bone_name(props.meta_object, rule)
+            info = properties.get(name)
+            keys = info.get("keys") if isinstance(info, dict) else None
+            if keys and all(key in _m_common.TECHNICAL_POSE_PROPERTY_NAMES for key in keys):
+                continue
+        visible.append((kind, index, rule))
+    return visible
+
 def move_generated_ui_block(context, props, rig_obj, key, direction):
-    nodes = generated_ui_tree(props.bone_rules)
+    nodes = generated_ui_tree(props.bone_rules, visible_generated_entries(props, rig_obj))
     plan = generated_ui_move_plan(nodes, key, direction)
     if plan is None:
         return {"CANCELLED"}
@@ -259,7 +276,7 @@ def draw_generated_rig_object_preview(layout, props, rig_obj):
     # belong to Pose Mode.
     entries = [
         entry
-        for entry in _m_blocks.generated_ui_block_entries(props.bone_rules)
+        for entry in visible_generated_entries(props, rig_obj)
         if entry[0] == "PROPERTIES"
     ]
     system_groups = _m_blocks.generated_system_ui_groups(entries)
@@ -517,7 +534,7 @@ def draw_generated_rig_visibility(layout, rig_obj):
         ).group = group
 
 def draw_generated_ui_tree(layout, context, props, rig_obj):
-    entries = _m_blocks.generated_ui_block_entries(props.bone_rules)
+    entries = visible_generated_entries(props, rig_obj)
     nodes = generated_ui_tree(props.bone_rules, entries)
     active_key = _m_blocks.resolved_generated_ui_active_block(props, entries, nodes)
     area = layout.row(align=False)

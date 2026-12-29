@@ -374,6 +374,7 @@ def main():
     assert operator_ids.count("shot_rig.set_chain_system") == 2
     assert operator_ids.count("shot_rig.snap_chain_system") == 1
     assert operator_ids.count("shot_rig.toggle_stretch") == 1
+    assert operator_ids[operator_ids.index("shot_rig.key_controls") + 1] == "shot_rig.delete_control_keys"
     assert operator_ids.count("shot_rig.toggle_ik_rotation") == 1
     assert operator_ids.index("shot_rig.select_generated_ui_block") < (
         operator_ids.index("shot_rig.toggle_generated_ui_block")
@@ -409,6 +410,25 @@ def main():
     assert f'pose.bones["{fk_pose_bone.name}"].location' not in paths
     assert f'["{property_key}"]' in paths
     assert module.id_property_data_path(module.ik_rotation_property_key(loaded_rule)) in paths
+
+    scene = bpy.context.scene
+    for frame in (1, 5, 9):
+        scene.frame_set(frame)
+        assert bpy.ops.shot_rig.key_controls() == {"FINISHED"}
+        fk_pose_bone.keyframe_insert(data_path="location")
+    slot = rig.animation_data.action_slot
+    extra = action.slots.new(id_type="OBJECT", name="Other")
+    bag = action.layers[0].strips[0].channelbag(extra, ensure=True)
+    other_curve = bag.fcurves.new(data_path=module.id_property_data_path(property_key))
+    other_curve.keyframe_points.insert(5, 1)
+    for frame in (4, 5, 5):
+        scene.frame_set(frame)
+        assert bpy.ops.shot_rig.delete_control_keys() == {"FINISHED"}
+        for curve in module.iter_action_fcurves(action, slot):
+            expected = [1, 5, 9] if frame == 4 or curve.data_path.endswith(".location") else [1, 9]
+            assert [pt.co.x for pt in curve.keyframe_points] == expected, curve.data_path
+        assert len(other_curve.keyframe_points) == 1
+    scene.frame_set(1)
 
     # A shared Collection is a selectable/reorderable UI unit, while its
     # individual system rows retain their own order inside the group.

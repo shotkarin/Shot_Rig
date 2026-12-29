@@ -8,7 +8,7 @@ On **META**, open **Shot_Rig → Bone Blocks** and click a bone row, not a colle
 | --- | --- |
 | **Deform** | Creates **DEF** bones to deform the mesh using vertex weights. A new block starts with the **META** bone's deform setting. Turning it off hides the subdivision settings. Turning it back on restores the previous segment and cut counts. |
 | **BB-Segments** · 1–64 | Bending segments *inside* each deform bone. At 1 the bone is straight. Above 1 you get **BB** handles and **Automatic BB Angle**. Increase this for smoother bending without adding **DEF** bones. |
-| **Automatic BB Angle** | Guides handle rotation as the chain moves. This can smooth a joint where endpoints coincide. It does not bridge a gap between bones. To set tangents manually, turn it off and rotate the **BB** handles. |
+| **Automatic BB Angle** | Guides handle rotation as the chain moves. For a smooth joint, keep the parent relationship and align the parent's tail with the child's head on **META**. **Connected** can be off. A gap or a branch does not define a unique joint. To set tangents manually, turn it off and rotate the **BB** handles. |
 | **Subdivide Bones** · 0–64 | Cuts per source bone. Three cuts produce four **ORG** and **DEF** segments per bone. **FK** and **IK** do not gain controls for each cut. **Spline IK** follows all segments and **Tweak** provides intermediate adjustment points. |
 | **Weights** under **Subdivide Bones** | Appears when there are cuts. Raising the count from 0 turns it on automatically. Distributes the original weight across **DEF** segments while respecting locked groups. If you turn it off manually, changing 2 → 3 does not turn it back on. |
 
@@ -21,7 +21,16 @@ On **META**, open **Shot_Rig → Bone Blocks** and click a bone row, not a colle
 
 - **Hide Children** hides descendant controls. **Only Children** hides the block bone's controls. With **Deform** on, enable **Keep Deform Bones** if the hidden part still needs to deform the mesh.
 - **Remove Parent** unparents generated bones at the start of the block except **DEF**. **Switch Parent** lets you change parent space during animation. [Setting Parent-1, Parent-2 and Add Parent](relations.md)
-- **Switch Direction** is independent of **Relations**. Reverses **ORG**, **CTRL**, **FK** and **IK** controls without reversing the **DEF** hierarchy.
+- **Switch Direction** is independent of **Relations**. It reverses **ORG**, **CTRL**, **FK** and **IK** controls without reversing the **DEF** hierarchy. **Generate RIG** converts animated **META** poses to the new pivots. Where a reversed pelvis and spine share **CTRL-Hips_Parent**, that control follows the joint without applying the same rotation twice to its child.
+
+## Hips to Root
+
+With an active **Action** on **META** and a single root bone named **Hips** or **mixamorig:Hips**, **Hips to Root** appears below the generation buttons. It applies to the whole **META**, not individual blocks. Choose a mode before **Generate RIG**. The fast **Regenerate RIG** refresh does not rebake animation.
+
+- **On** (default): **Root** receives horizontal pelvis displacement relative to the first frame, including lateral motion. Pelvis controls retain height and rotation.
+- **Off**: pelvis controls retain the entire movement. Both modes preserve the original **META Action**.
+
+For an in-place walk, go to the first frame and mute only the **Location** curves of **Root** in the **Graph Editor**. If Blender holds the last offset, select only **Root** and press **Alt+G** with **Auto Keying** off. Unmute the curves and change frames to restore travel. No separate **Root** bake is needed. **EXPORT** still includes the motion in the top **DEF** bones without adding a separate **Root** bone to the FBX.
 
 ## Control systems
 
@@ -71,7 +80,7 @@ Expand **Bone Shapes**. This edits the appearance, unlike the override checkbox 
 
 1. Choose a widget object **Collection**. With **None**, no custom shapes are assigned and the rows are hidden.
 2. Select an object for the control type. **None** in a row disables just that shape. Color remains available, but **Scale** does not.
-3. Choose a palette. **Custom** exposes **Regular**, **Select** and **Active** colors.
+3. New blocks use **Theme 09** for **CTRL** and **Theme 07** for **SPL**. **Custom** exposes **Regular**, **Select** and **Active** colors.
 4. **Scale** changes widget size uniformly, not bone length. To edit multiple blocks, [hold Alt while editing](shortcuts.md).
 
 !!! video "Configuring a chain on META"

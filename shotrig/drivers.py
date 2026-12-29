@@ -141,6 +141,10 @@ def rebind_driver_fcurves(
     unresolved_targets = 0
     for fcurve in fcurves:
         data_path = str(getattr(fcurve, "data_path", ""))
+        # A previous IK-only block can leave IK→FK aliases for user drivers.
+        # The new solver still owns its own stretch and rotation channels.
+        if remap_driven_paths and _m_mechanics.is_solver_driver(rig_obj, fcurve):
+            continue
         if (
             '.constraints["Switch Parent"].targets[' in data_path
             and data_path.endswith(".weight")
@@ -679,6 +683,7 @@ def rebind_shape_key_drivers(meta_obj, rig_obj):
 
 # Runtime dependencies are imported after definitions to break import cycles.
 from . import common as _m_common
+from . import mechanics as _m_mechanics
 from . import weights as _m_weights
 
 from .common import bl_info

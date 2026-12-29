@@ -1,8 +1,8 @@
 # Getting started with Shot_Rig
 
-**Shot_Rig 0.77.0 · Blender 5.2.0+**
+**Shot_Rig 0.78.5 · Blender 5.2.0+**
 
-Click **Download** and select **shot_rig-0.77.0.zip** under **Assets** on GitHub.
+Click **Download** and select the `shot_rig-<version>.zip` installer under **Assets** on GitHub. The number in the filename identifies the published version.
 
 **Shot_Rig is a procedural, modular auto-rigging and animation toolkit for Blender.**
 
@@ -24,6 +24,8 @@ Press **N** in the 3D Viewport to open the sidebar. Use **Shot_Rig** to build th
 ## Install
 
 Open **Edit → Preferences → Get Extensions**. If **Shot_Rig** is not listed, download the extension ZIP from [Releases](https://github.com/shotkarin/Shot_Rig/releases/latest), choose **Install from Disk** from the menu and select the archive.
+
+**Sharing a rig.** Keep both **META** and **RIG** in the saved `.blend`. The recipient can enable Shot_Rig after opening the file. Select **RIG** in **Pose Mode** for the system switches or **META** to edit blocks. The file stores the settings, not the add-on or its panels.
 
 ## Make a two-bone test
 

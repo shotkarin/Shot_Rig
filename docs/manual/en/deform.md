@@ -21,7 +21,9 @@ Location is locked on **BBSH** (start) and **BBEH** (end) handles. Move **Tweak*
 
 To prevent a control from scaling, lock **Scale** on its source bone in **META** Pose Mode and click **Regenerate RIG**. To allow scaling again, unlock the axes on **META** and repeat.
 
-The same applies to **Location** and **Rotation** locks, including **W** and **4D**. **Keep RIG Overrides** does not protect these locks. The control keeps its rotation mode. Required rig locks still apply: for example, connected **FK** bones cannot translate. If separate locks require splitting a shared **Simple Control**, use **Generate RIG**.
+The same applies to **Location** and **Rotation** locks, including **W** and **4D**. **Keep RIG Overrides** does not protect these locks. The control keeps its rotation mode. If separate locks require splitting a shared **Simple Control**, use **Generate RIG**.
+
+Blender's **Connected** keeps the child's head at the parent's tail. On **META** either setting works: with the same geometry and hierarchy, **Automatic BB Angle**, **BB-Segments** and **Subdivide Bones** give the same result. Turning off the flag keeps the parent. A gap or a branch may prevent the rig from identifying a unique shared joint.
 
 ## Keep RIG Overrides
 

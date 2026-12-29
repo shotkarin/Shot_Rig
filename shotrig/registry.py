@@ -152,6 +152,7 @@ classes = (
     _m_posing.SHOTRIG_OT_snap_parent_switch,
     _m_posing.SHOTRIG_OT_snap_chain_system,
     _m_posing.SHOTRIG_OT_key_controls,
+    _m_posing.SHOTRIG_OT_delete_control_keys,
     _m_posing.SHOTRIG_OT_bake_control_group,
     _m_posing.SHOTRIG_OT_bake_current_pose_to_system,
     _m_dynamics.SHOTRIG_OT_bake_dynamics,
@@ -375,6 +376,11 @@ def register():
         description="Choose the source Slot. If empty, use the active or only object Slot of the chosen Action",
         translation_context=_m_localization.CONTEXT, options=set(), override={"LIBRARY_OVERRIDABLE"},
     )
+    bpy.types.Object.shot_rig_hips_to_root = bpy.props.BoolProperty(
+        name="Hips to Root", default=True, options=set(), override={"LIBRARY_OVERRIDABLE"},
+        description="On Generate RIG, move horizontal Hips travel to Root and keep height and rotation on the pelvis controls",
+        translation_context=_m_localization.CONTEXT,
+    )
     bpy.types.Object.shot_rig_apply_modifiers = bpy.props.BoolProperty(
         name="Apply Modifiers", description=_m_common.APPLY_MODIFIERS_TIP,
         translation_context=_m_localization.CONTEXT, options=set(), override={"LIBRARY_OVERRIDABLE"},
@@ -582,6 +588,7 @@ def unregister():
     del bpy.types.Object.shot_rig_retarget_bake_location
     del bpy.types.Object.shot_rig_export_shape_corrections
     del bpy.types.Object.shot_rig_apply_modifiers
+    del bpy.types.Object.shot_rig_hips_to_root
     del bpy.types.Object.shot_rig_preserve_modifier_settings
     del bpy.types.Object.shot_rig_export_target
     del bpy.types.Object.shot_rig_export_action

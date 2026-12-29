@@ -1414,7 +1414,8 @@ def retarget_plan(rig_obj, target_obj):
         ):
             for prefix in _m_common.SIMPLE_CONTROL_PREFIXES:
                 parent_name = _m_common.generated_bone_name(prefix, source_name, "_Parent")
-                if parent_name in rig_obj.pose.bones:
+                parent = rig_obj.pose.bones.get(parent_name)
+                if parent and not parent.bone.get("shot_rig_shared_root"):
                     owner_name = parent_name
                     break
             else:

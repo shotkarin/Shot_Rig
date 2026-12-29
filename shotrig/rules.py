@@ -3,7 +3,6 @@
 
 """Shot_Rig rules."""
 
-import math
 import re
 
 def switch_parent_control_bone_name(meta_obj, rule, rig_obj=None):
@@ -571,16 +570,6 @@ def sync_rule_references(meta_obj, rules):
     for bone in _m_shapes.meta_bone_collection(meta_obj):
         bone.color.palette = "DEFAULT"
     for rule in rules:
-        if getattr(rule, "spline_ik", False):
-            try:
-                if rule.spl_shape_color in {"", "DEFAULT", "THEME05"}:
-                    rule.spl_shape_color = "THEME02"
-                if max(abs(value) for value in rule.spl_shape_rotation) < 0.000001:
-                    rule.spl_shape_rotation = (math.pi / 2.0, 0.0, 0.0)
-                if abs(rule.spl_shape_uniform_scale - 1.0) > 0.000001:
-                    rule.spl_shape_uniform_scale = 1.0
-            except (AttributeError, TypeError, ValueError):
-                pass
         if rule.ik_pole_bone == "__NONE__":
             rule.ik_pole_bone = ""
         if rule.target_hide and not rule.target_connector:

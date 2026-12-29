@@ -88,11 +88,8 @@ def main():
         False,
         False,
     )
-    assert tuple(rig.pose.bones["FK-Connected"].lock_location) == (
-        True,
-        True,
-        True,
-    )
+    assert not any(rig.pose.bones["FK-Connected"].lock_location)
+    assert meta.data.bones["Connected"].use_connect
     assert tuple(rig.pose.bones["FK-Loose"].lock_location) == (
         False,
         False,

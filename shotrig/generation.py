@@ -196,7 +196,7 @@ def fast_rig_structure(meta_obj, rules, built_titles=None):
     """Compare build inputs, optionally keeping the last build's collection titles."""
     if meta_obj.mode == "EDIT":
         meta_obj.update_from_editmode()
-    bones = [(bone.name, bone.parent.name if bone.parent else "", bone.use_connect,
+    bones = [(bone.name, bone.parent.name if bone.parent else "",
               tuple(round(value, 6) for row in bone.matrix_local for value in row),
               round(bone.length, 6)) for bone in meta_obj.data.bones]
     # Keep the legacy field index for older cache readers. Dynamics scalar
@@ -427,7 +427,7 @@ def store_fast_rig_cache(meta_obj, rig_obj, rules, dynamics_snapshot=None):
         "fk_aim_layout": 2,
         "subdivide_tangent_layout": 4,
         "relations_layout": 1,
-        "base_parent_layout": 1,
+        "base_parent_layout": 3,
         "shared_ctrl_sources": json.loads(rig_obj.get(_m_simple_control_joints.SOURCES_KEY, "[]")),
         "target_fk_links": _m_mechanics.target_fk_constraint_links(meta_obj, rule_map),
         "pole_count": (int(rig_obj.get("shot_rig_ik_cache_calculated", 0))
@@ -457,10 +457,7 @@ def refresh_control_locks(meta_obj, rig_obj, rule_map, bindings):
         control = rig_obj.pose.bones.get(name)
         original = meta_obj.pose.bones.get(source)
         if control and original:
-            _m_mechanics.copy_pose_transform_locks(
-                original, control,
-                connected_fk=name.startswith(_m_common.FK_PREFIX) and original.bone.use_connect,
-            )
+            _m_mechanics.copy_pose_transform_locks(original, control)
 
 
 def iter_refresh_generated_rig(context, meta_obj, rig_obj, rules):
@@ -486,10 +483,10 @@ def iter_refresh_generated_rig(context, meta_obj, rig_obj, rules):
     rule_map = _m_rig_model.build_rule_map(meta_obj, rules)
     if cache.get("fk_aim_layout") != 2 and any(rule.fk and rule.damped_track for rule in rule_map.values()):
         raise ValueError("Run Generate RIG once with this version to prepare fast Regenerate.")
-    if not cache.get("base_parent_layout"):
-        planned = _m_rig_model.planned_base_parent_controls(
-            _m_rig_model.preview_base_parent_specs(meta_obj, rules, rule_map),
-        )
+    if cache.get("base_parent_layout") != 3:
+        preview = _m_rig_model.preview_base_parent_specs(meta_obj, rules, rule_map)
+        planned = _m_rig_model.planned_base_parent_controls(preview)
+        shared = _m_rig_model.shared_root_owners(preview.values())
         built = set()
         for bone in rig_obj.pose.bones:
             if not bone.name.startswith(_m_common.CTRL_PREFIX) or "_Parent" not in bone.name:
@@ -498,9 +495,15 @@ def iter_refresh_generated_rig(context, meta_obj, rig_obj, rules):
             source = recipe.get("source")
             if source and bone.name == _m_rig_model.base_parent_control_name(source):
                 built.add(bone.name)
-        if built != planned:
+        # Matching names alone cannot prove that a helper or a reversed
+        # branch uses the new parent and DEF hierarchy.
+        if built != planned or any(
+            not rule_map[n].deform or preview[n]["switch_direction"]
+            or (preview[n]["hide_controls"] and rule_map[n].exclude_hidden_def)
+            for n in shared
+        ):
             raise ValueError("CTRL parent joints changed. Use Generate RIG to rebuild the rig hierarchy.")
-        cache["base_parent_layout"] = 1
+        cache["base_parent_layout"] = 3
     kept_shape_names = _m_operators.preserved_shape_control_names(meta_obj, rig_obj, rules, rule_map)
     snap_plan = _m_snap_mapping.check_refresh(meta_obj, rig_obj, rules)
     manual_parents = manual_ik_goal_parents(rig_obj)
@@ -592,21 +595,23 @@ def iter_refresh_generated_rig(context, meta_obj, rig_obj, rules):
         if keep_shapes:
             continue
         kind = recipe["kind"]
-        if kind in {"fk", "ik"} and recipe["scale_factor"] == 3.0:
-            # Older builds enlarged the widget of a connector's parent.
-            # Drop only that legacy visual factor, not the SPL end shapes.
+        if ((kind in {"fk", "ik"} and recipe["scale_factor"] == 3.0)
+                or (kind == "spl" and recipe["scale_factor"] == 1.75)):
+            # Legacy connector parents and spline endpoints had extra visual factors.
             recipe["scale_factor"] = 1.0
             raw = json.dumps(recipe)
             bone[_m_common.FAST_SHAPE_BINDING_KEY] = raw
         spec = current_spec(recipe["source"], kind)
         mode = recipe["mode"]
-        if mode in {"ik_target", "spl_target", "follow"}:
+        if mode in {"ik_target", "spl_target", "spl_follow", "follow"}:
             transform = current_spec(recipe["transform_source"], "fk")
             if mode == "follow":
                 spec["shapes"]["fk"] = transform["shapes"]["fk"]
                 spec = _m_shapes.follow_ik_shape_spec(spec)
+            elif mode == "spl_target":
+                spec = _m_shapes.spline_target_shape_spec(spec, transform)
             else:
-                spec = (_m_shapes.ik_target_shape_spec if mode == "ik_target" else _m_shapes.spline_target_shape_spec)(spec, transform)
+                spec = _m_shapes.ik_target_shape_spec(spec, transform, kind=kind)
         segment_length = point_widget_lengths.get(bone.name) if kind in {"tweak", "bb"} else None
         if fast_shape_matches(bone, spec, recipe, segment_length):
             continue
@@ -1091,6 +1096,9 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
             return f"{prefix}{source_to_name[outside_parent]}"
         if prefix == _m_common.ORG_PREFIX and outside_parent in spec_source_names:
             return org_last_name(spec_by_source[outside_parent])
+        root = _m_rig_model.generated_root_spec(spec, spec_by_source)
+        if root["source_name"] in shared_roots and not outside_parent:
+            return base_parent_targets[root["source_name"]]
         return _m_common.ROOT_BONE_NAME
 
     previous_driver_bone_map = {}
@@ -1314,7 +1322,7 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
                 if not target_parent_name or target_parent_name in seen:
                     continue
                 seen.add(target_parent_name)
-                yield source_name, target_parent_name
+                yield shared_roots.get(source_name, source_name), target_parent_name
 
     def assign_generated_bone(
         spec,
@@ -1372,23 +1380,28 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
             )
 
     _m_rig_model.make_root_bone(edit_bones, meta_obj)
+    shared_roots = _m_rig_model.shared_root_owners(specs)
 
     def ensure_switch_parent_target(spec):
+        owner = shared_roots.get(spec["source_name"])
+        if owner:
+            spec = spec_by_source[owner]
         target_parent_name = _m_rig_model.base_parent_control_name(spec["name"])
         if target_parent_name in edit_bones:
             return target_parent_name
         target_parent = _m_rig_model.make_point_bone(
             edit_bones,
             target_parent_name,
-            _m_rig_model.generated_control_head_point(spec),
+            spec["head"] if owner else _m_rig_model.generated_control_head_point(spec),
             spec,
             length_scale=1.0,
             rotate_for_tweak=False,
         )
-        # Keep the former Parent placement (at the generated control head,
-        # which is the META tail for Switch Direction), but preserve the
-        # META bone's own direction and roll instead of aligning to Root.
+        # A shared pivot stays at the common META head even for reversed
+        # controls. A standalone pivot follows the generated control head.
         target_parent.use_deform = False
+        if owner:
+            target_parent["shot_rig_shared_root"] = True
         _m_rig_model.set_bbone_display_size(target_parent, _m_common.BBONE_SIZE_TGT)
         parent_name = switched_parent_target_parent_name(spec)
         _m_mechanics.set_parent(edit_bones, target_parent.name, parent_name, False)
@@ -1476,6 +1489,13 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
             if parent_source in deform_meta_names:
                 parent_spec = spec_by_source.get(parent_source)
                 return deform_segment_names(parent_spec, _m_common.DEF_PREFIX)[-1]
+            # A Tweak-only root has no DEF. The first deforming descendant
+            # of each such branch belongs to Root, not to an ORG helper.
+            ancestor = parent_source
+            while ancestor in spec_by_source and ancestor not in deform_meta_names:
+                if ancestor in shared_roots:
+                    return _m_common.ROOT_BONE_NAME
+                ancestor = spec_by_source[ancestor]["parent"]
             return org_last_name(spec_by_source[parent_source])
         return _m_common.ROOT_BONE_NAME
 
@@ -1781,6 +1801,8 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
             parent_name = f"{_m_common.MCH_PREFIX}{source_to_name[spec['parent']]}"
         elif spec["parent"] in spec_source_names:
             parent_name = org_last_name(spec_by_source[spec["parent"]])
+        elif spec["source_name"] in shared_roots:
+            parent_name = base_parent_targets[spec["source_name"]]
         else:
             parent_name = _m_common.ROOT_BONE_NAME
         if spec.get("switch_parent_control_kind") != "MCH":
@@ -1788,7 +1810,6 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
                 edit_bones,
                 mch_bone.name,
                 parent_name,
-                spec["use_connect"],
             )
 
     def ensure_tweak_point(spec, point, name, parent_name, merged_name=None):
@@ -2105,12 +2126,17 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
                                                 points[0], points[-1], factor, points[index - 1], points[index + 1]))
             carried_tweaks.add(tweak_name)
 
+    forward_frames = {}
     for (_build_step, spec) in _m_mechanics.generation_items(
         deform_specs, 0.223725, 0.233333, 'Creating bones',
     ):
         yield _build_step
         segment_count = deform_segment_count(spec)
         previous_def_name = ""
+        reversed_branch = (
+            spec["switch_direction"] and not spec["use_tweak"]
+            and _m_rig_model.generated_root_spec(spec, spec_by_source)["source_name"] in shared_roots
+        )
         for segment_index in range(segment_count):
             current_spec = segment_spec(spec, segment_index, segment_count)
             def_bone = edit_bones.new(
@@ -2122,10 +2148,10 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
             _m_rig_model.set_bbone_display_size(def_bone, _m_common.BBONE_SIZE_DEF)
 
             parent_name = previous_def_name or deform_parent_name(spec)
-            use_connect = bool(previous_def_name) or spec["use_connect"]
+            # Only subdivisions of the same source are welded. At a META
+            # joint the child must be free to follow its own posed transform.
+            use_connect = bool(previous_def_name)
             if use_connect:
-                # Preserve the META choice at the joint. A substituted parent
-                # (for example a reversed ORG) must not move the bind pose.
                 parent = edit_bones.get(parent_name)
                 use_connect = (
                     parent is not None
@@ -2138,6 +2164,15 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
                 use_connect,
             )
             previous_def_name = def_bone.name
+
+            if reversed_branch:
+                # DEF stays under Root. A forward rest frame on the reversed
+                # ORG captures the joint's motion as well as local FK rotation.
+                frame = edit_bones.new("MCH-SD-" + def_bone.name)
+                _m_shapes.copy_edit_bone_transform(frame, current_spec)
+                frame.use_deform = False
+                frame.parent = edit_bones[org_segment_names(spec)[-1 - segment_index]]
+                forward_frames[def_bone.name] = (spec, frame.name)
 
             if spec["bbone_segments"] > 1:
                 start_handle = _m_rig_model.make_point_bone(
@@ -2194,7 +2229,6 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
             spec["switch_direction"],
         )
         fk_bone.use_deform = False
-        fk_bone["shot_rig_connected_fk"] = bool(spec["use_connect"])
         _m_rig_model.set_bbone_display_size(fk_bone, _m_common.BBONE_SIZE_FK)
         _m_shapes.disable_inherit_rotation_from_switched_parent(
             fk_bone,
@@ -2370,7 +2404,6 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
                 edit_bones,
                 ik_bone.name,
                 f"{_m_common.IK_PREFIX}{source_to_name[spec['parent']]}",
-                spec["use_connect"] and not spec["switch_direction"],
             )
         else:
             _m_mechanics.set_parent(
@@ -2499,6 +2532,12 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
             if source_name in spec_by_source
         ]
         pole_position = _m_mechanics.automatic_ik_pole_position(chain_specs)
+        if pole_position is None and len(chain_specs) == 2:
+            pole_position = _m_mixamo.seed_straight_limb(
+                meta_obj, chain_specs,
+                edit_bones[_m_common.IK_PREFIX + chain_specs[0]["name"]],
+                edit_bones[_m_common.IK_PREFIX + chain_specs[1]["name"]],
+            )
         if pole_position is None:
             raise RuntimeError(
                 f"IK chain '{root_source_name}' has no usable bend plane."
@@ -2588,7 +2627,6 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
             edit_bones,
             follow_bone.name,
             parent_name,
-            spec["use_connect"] and not spec["switch_direction"],
         )
 
     for (_build_step, (root_source_name, root_spec)) in _m_mechanics.generation_items(
@@ -2750,6 +2788,18 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
         if aim_name:
             assign_generated_bone(spec_by_source[source_name], aim_name, "MCH", force_hidden=True)
             assign_generated_bone(spec_by_source[source_name], tweak_position_samples[tweak_name], "MCH", force_hidden=True)
+
+    def bind_def_to_org(spec, bone, segment_index):
+        frame = forward_frames.get(bone.name)
+        target = frame[1] if frame else org_segment_names(spec)[segment_index]
+        constraint = _m_mechanics.add_copy_transforms_constraint(bone, rig_obj, target)
+        constraint.name = "ORG Copy Transforms"
+        if spec["switch_direction"] and not frame:
+            constraint.target_space = "LOCAL_OWNER_ORIENT"
+            constraint.owner_space = "LOCAL"
+
+    for spec, frame_name in forward_frames.values():
+        assign_generated_bone(spec, frame_name, "MCH", force_hidden=True)
 
     for spec in mechanism_specs:
         if guide := subdivide_curves.get(spec["name"]):
@@ -3056,6 +3106,12 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
                 "tgt",
             )
 
+    # A joint shared by two Tweak endpoints is anchored upstream. Carry
+    # only the child's local FK translation across that joint. Never let
+    # one child move a whole fork, or feed an MCH back into its own input.
+    starts = {}
+    for point in tweak_start_by_spec.values():
+        starts[point] = starts.get(point, 0) + 1
     for (_build_step, spec) in _m_mechanics.generation_items(
         normal_specs, 0.502353, 0.511961, 'Configuring controls and constraints',
     ):
@@ -3086,6 +3142,26 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
                         root_spec["ik_fk_blend"],
                     )
             _m_shapes.apply_custom_shape(fk_pose_bone, spec, "fk")
+            point = tweak_start_by_spec.get(spec["name"])
+            parent_spec = spec_by_source.get(spec["parent"])
+            if (point and starts[point] == 1 and parent_spec and parent_spec["use_fk"]
+                    and not fk_follow_data and not spec["switch_direction"]
+                    and not parent_spec["switch_direction"]
+                    and parent_spec["rule_uid"] == spec["rule_uid"]
+                    and point == tweak_end_by_spec.get(parent_spec["name"])
+                    and fk_pose_bone.parent == rig_obj.pose.bones.get(fk_control_name(parent_spec))
+                    and rig_obj.pose.bones[point].parent == rig_obj.pose.bones.get(org_last_name(parent_spec))):
+                offset = _m_mechanics.add_copy_location_constraint(rig_obj.pose.bones[point], rig_obj, fk_name)
+                offset.name = "FK Joint Offset"
+                offset.use_offset = True
+                offset.target_space = "LOCAL_OWNER_ORIENT"
+                offset.owner_space = "LOCAL"
+                if spec["use_ik"] or spec["use_spline_ik"]:
+                    _m_mechanics.add_factor_driver(
+                        offset, "influence", rig_obj,
+                        _m_visibility.ik_fk_property_key_from_identity(spec["property_identity"]),
+                        _m_mechanics.fk_system_expression(spec["use_ik"], spec["use_spline_ik"]),
+                    )
             if helper := dynamic_helpers.get(spec["source_name"]):
                 effect = _m_mechanics.add_copy_transforms_constraint(org_pose_bone, rig_obj, helper)
                 effect.name = _m_common.FK_DYNAMICS_CONSTRAINT
@@ -3200,24 +3276,7 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
                                 mch_segment_names[segment_index],
                             )
                     else:
-                        org_segment_names_for_spec = org_segments_by_spec.get(
-                            spec["name"],
-                            [f"{_m_common.ORG_PREFIX}{spec['name']}"],
-                        )
-                        constraint = _m_mechanics.add_copy_transforms_constraint(
-                            def_pose_bone,
-                            rig_obj,
-                            org_segment_names_for_spec[
-                                min(
-                                    segment_index,
-                                    len(org_segment_names_for_spec) - 1,
-                                )
-                            ],
-                        )
-                        constraint.name = "ORG Copy Transforms"
-                        if spec["switch_direction"]:
-                            constraint.target_space = "LOCAL_OWNER_ORIENT"
-                            constraint.owner_space = "LOCAL"
+                        bind_def_to_org(spec, def_pose_bone, segment_index)
 
             if spec["bbone_segments"] > 1:
                 segment_count = deform_segment_count(spec)
@@ -3532,24 +3591,7 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
                                 mch_segment_names[segment_index],
                             )
                     else:
-                        org_segment_names_for_spec = org_segments_by_spec.get(
-                            spec["name"],
-                            [f"{_m_common.ORG_PREFIX}{spec['name']}"],
-                        )
-                        constraint = _m_mechanics.add_copy_transforms_constraint(
-                            def_pose_bone,
-                            rig_obj,
-                            org_segment_names_for_spec[
-                                min(
-                                    segment_index,
-                                    len(org_segment_names_for_spec) - 1,
-                                )
-                            ],
-                        )
-                        constraint.name = "ORG Copy Transforms"
-                        if spec["switch_direction"]:
-                            constraint.target_space = "LOCAL_OWNER_ORIENT"
-                            constraint.owner_space = "LOCAL"
+                        bind_def_to_org(spec, def_pose_bone, segment_index)
 
             if spec["bbone_segments"] > 1:
                 segment_count = deform_segment_count(spec)
@@ -3625,11 +3667,6 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
                 shape_spec,
                 "spl",
             )
-            if control_index in {0, len(controls) - 1}:
-                _m_shapes.multiply_custom_shape_scale(
-                    rig_obj.pose.bones.get(control_name),
-                    1.75,
-                )
         end_source_name = chain[-1]
         end_spec = spec_by_source.get(end_source_name)
         end_org = rig_obj.pose.bones.get(
@@ -3673,9 +3710,10 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
         spl_name = f"{_m_common.SPL_PREFIX}{spec['name']}"
         spl_pose_bone = rig_obj.pose.bones.get(spl_name)
         org_pose_bone = rig_obj.pose.bones.get(f"{_m_common.ORG_PREFIX}{spec['name']}")
-        if spl_pose_bone:
-            _m_shapes.apply_custom_shape(spl_pose_bone, spec, "fk")
         if root_spec and org_pose_bone and spl_pose_bone:
+            _m_shapes.apply_custom_shape(
+                spl_pose_bone, _m_shapes.ik_target_shape_spec(root_spec, spec, kind="spl"), "spl",
+            )
             follow_constraint = _m_mechanics.add_copy_transforms_constraint(
                 org_pose_bone,
                 rig_obj,
@@ -3938,13 +3976,7 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
             ),
             None,
         )
-        _m_mechanics.add_factor_driver(
-            copy_scale,
-            "influence",
-            rig_obj,
-            _m_visibility.stretch_property_key(source_rule),
-            "blend",
-        )
+        _m_mechanics.add_ik_stretch_driver(copy_scale, rig_obj, source_rule)
 
     for (_build_step, spec) in _m_mechanics.generation_items(
         normal_specs, 0.89, 0.9, 'Finishing rig structure',
@@ -3997,13 +4029,7 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
         connection.target_space = "WORLD"
         connection.owner_space = "WORLD"
         connection.influence = 1.0
-        _m_mechanics.add_factor_driver(
-            connection,
-            "influence",
-            rig_obj,
-            _m_visibility.stretch_property_key(source_rule),
-            "1.0 - blend",
-        )
+        _m_mechanics.add_ik_stretch_driver(connection, rig_obj, source_rule, rigid=True)
 
     _m_bb_guidance.configure(
         rig_obj, spec_by_source, org_segments_by_spec, bb_start_segments_by_spec,
@@ -4170,12 +4196,7 @@ def iter_build_rig_from_meta(context, meta_obj, rig_name, rules, existing_rig=No
         rig_obj,
         hidden_bone_names,
         ik_parent_bones.values(),
-        {
-            fk_control_name(spec)
-            for spec in normal_specs
-            if spec["use_fk"] and spec["use_connect"]
-        },
-        ik_pole_bones.values(),
+        forced_rotation_scale_locked_names=ik_pole_bones.values(),
     )
     _m_posing.migrate_shot_rig_system_property_channels(rig_obj, rules)
     # Retarget Blocks live on the RIG object and intentionally survive
@@ -4218,6 +4239,7 @@ from . import drivers as _m_drivers
 from . import dynamics as _m_dynamics
 from . import handlers as _m_handlers
 from . import mechanics as _m_mechanics
+from . import mixamo as _m_mixamo
 from . import operators as _m_operators
 from . import pairing as _m_pairing
 from . import posing as _m_posing

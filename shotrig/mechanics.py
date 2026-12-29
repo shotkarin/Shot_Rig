@@ -92,8 +92,25 @@ def guide_subdivide_tweak_tangent(rig, aim, previous_name, next_name):
         track.target, track.subtarget = rig, target
         track.track_axis, track.influence = axis, influence
 
+def is_solver_driver(rig_obj, fcurve):
+    """Identify Shot_Rig solver channels even after an old IK → FK remap."""
+    path = fcurve.data_path
+    if path.endswith(".ik_stretch"):
+        key, expression = '["shot_rig_stretch_', "0.05 * blend"
+    elif path.endswith('.constraints["IK"].use_rotation'):
+        key, expression = '["shot_rig_ik_rotation_', "blend > 0.0"
+    else:
+        return False
+    driver = fcurve.driver
+    if driver.expression != expression or len(driver.variables) != 1:
+        return False
+    variable = driver.variables[0]
+    return (variable.type == "SINGLE_PROP" and variable.name == "blend"
+            and variable.targets[0].id == rig_obj and variable.targets[0].data_path.startswith(key))
+
+
 def clear_generated_ik_rotation_drivers(rig_obj):
-    """Remove only drivers owned by IK Rotation before replacing the rig."""
+    """Remove generated IK channels, including stale copies on FK controls."""
     animation = rig_obj.animation_data
     if animation is None:
         return
@@ -101,10 +118,8 @@ def clear_generated_ik_rotation_drivers(rig_obj):
         path = fcurve.data_path
         if (path.startswith(f'pose.bones["{_m_common.MCH_IK_POSITION_PREFIX}') and path.endswith(".ik_stretch")
                 or path.startswith(f'pose.bones["{_m_common.ORG_PREFIX}') and path.endswith('constraints["IK Rotation Blend"].influence')
-                or path.startswith(f'pose.bones["{_m_common.IK_PREFIX}') and path.endswith('constraints["IK"].use_rotation')
-                and any(target.id == rig_obj and target.data_path.startswith('["shot_rig_ik_rotation_')
-                        for variable in fcurve.driver.variables if variable.type == "SINGLE_PROP"
-                        for target in variable.targets)):
+                or path.startswith((f'pose.bones["{_m_common.IK_PREFIX}', f'pose.bones["{_m_common.FK_PREFIX}'))
+                and is_solver_driver(rig_obj, fcurve)):
             animation.drivers.remove(fcurve)
 
 def configure_automatic_bbone_handles(def_bone):
@@ -462,6 +477,25 @@ def add_system_influence_driver(
         expression,
     )
 
+def add_ik_stretch_driver(constraint, rig_obj, rule, *, rigid=False):
+    """Stretch corrections belong to the IK share, not the whole ORG stack."""
+    stretch_key = _m_visibility.stretch_property_key(rule)
+    if not _m_visibility.rule_uses_system_switch_property(rule):
+        add_factor_driver(constraint, "influence", rig_obj, stretch_key,
+                          "1.0 - blend" if rigid else "blend")
+        return
+    driver = add_factor_driver(constraint, "influence", rig_obj, _m_visibility.ik_fk_property_key(rule))
+    variable = driver.variables.new()
+    variable.name = "stretch"
+    variable.targets[0].id = rig_obj
+    variable.targets[0].data_path = _m_posing.id_property_data_path(stretch_key)
+    share = ik_system_expression(rule.fk, rule.spline_ik)
+    # IK Copy Transforms already blends the solver's transverse scale.
+    # A second blend would leave part of that unwanted X/Z stretch behind.
+    driver.expression = (f"({share}) * (1.0 - stretch)" if rigid
+                         else f"stretch if ({share}) > 0.0 else 0.0")
+
+
 def add_ik_rotation_blend_drivers(position, oriented, rig_obj, rotation_key,
                                   system_key, system_expression):
     position.driver_remove("influence")
@@ -782,7 +816,7 @@ def copy_pose_transform_settings(source_pose_bone, destination_pose_bone):
     copy_pose_transform_locks(source_pose_bone, destination_pose_bone)
 
 
-def copy_pose_transform_locks(source_pose_bone, destination_pose_bone, *, connected_fk=False):
+def copy_pose_transform_locks(source_pose_bone, destination_pose_bone):
     """Refresh channel protection without reinterpreting existing rotation keys."""
     for identifier in (
         "lock_location",
@@ -795,8 +829,6 @@ def copy_pose_transform_locks(source_pose_bone, destination_pose_bone, *, connec
         current = getattr(destination_pose_bone, identifier)
         if not isinstance(value, bool):
             value, current = tuple(value), tuple(current)
-        if connected_fk and identifier == "lock_location":
-            value = (True, True, True)
         if current != value:
             setattr(destination_pose_bone, identifier, value)
 

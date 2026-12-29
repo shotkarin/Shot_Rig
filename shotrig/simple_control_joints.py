@@ -66,10 +66,10 @@ def share_joints(edit_bones, specs, control_names, tweak_points, protected_sourc
         bone = edit_bones[control_names[source]]
         if bone.parent is None or not bone.use_inherit_rotation:
             return None
-        # Two independent branches can now both fall back to Root instead of
-        # having separate CTRL base parents. They still aren't one CTRL space.
+        # A common base moves both branches, but does not merge their controls.
         branch = (rig_model.generated_root_spec(spec, spec_by_source)["source_name"]
-                  if bone.parent.name == common.ROOT_BONE_NAME else "")
+                  if bone.parent.name == common.ROOT_BONE_NAME or bone.parent.get("shot_rig_shared_root")
+                  else "")
         return bone.parent.name, spec["collection_group"], spec["subcollection_group"], branch
 
     groups = {source: group_key(source) for source in control_names}

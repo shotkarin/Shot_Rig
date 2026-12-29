@@ -76,11 +76,11 @@ def main():
         assert abs(rig[keys['L']] - expected) < 1e-6, (frame, rig[keys['L']])
         for name in names:
             err = max(abs(a - b) for row_a, row_b in zip(before[frame][name], after[name]) for a, b in zip(row_a, row_b))
-            # A mixed pose can position Tweak/DEF joints differently from a
-            # single FK chain, especially when FK Location is locked.
-            mixed = 5 <= frame <= 8 and name.endswith('.L')
+            # Only the internal ORG transforms may differ: the shared joint
+            # must reproduce the visible DEF pose even on mixed frames.
+            mixed = 5 <= frame <= 8 and name.endswith('.L') and name.startswith('ORG-')
             assert err < (.01 if mixed else 2e-5), (frame, name, err, props.status_message)
-    assert props.status_severity == 'WARNING'
+    assert props.status_severity == 'INFO'
 
     # This side has no FK/IK switch F-Curve. Verify it stays animated even
     # though inserting the first destination FK switch creates the curve.

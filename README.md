@@ -8,7 +8,7 @@ Use **Bone Blocks** to choose **FK**, **IK**, **Spline IK** or **Tweak** control
 
 В **Bone Blocks** выберите для каждой цепочки существующего скелета нужные контроллеры: **FK**, **IK**, **Spline IK** или **Tweak**. Shot_Rig создаст риг по этим настройкам. Затем можно добавить динамику, перенести движение с другого скелета и экспортировать несколько анимаций на одном скелете. В экспортный скелет FBX входят только кости **DEF**.
 
-**0.77.0** · Blender 5.2.0 minimum · Tested with 5.3.1
+**0.78.5** · Blender 5.2.0 minimum · Tested with 5.3.1
 
 **[Download latest release](https://github.com/shotkarin/Shot_Rig/releases/latest)** · [English manual](https://shotkarin.github.io/Shot_Rig/) · [Руководство на русском](https://shotkarin.github.io/Shot_Rig/ru/)
 
@@ -25,7 +25,8 @@ Choose which meshes the chain can collide with and which force fields affect it.
 | Task | Where to start |
 | --- | --- |
 | Build a control rig from an armature | [Shot_Rig → Bone Blocks](https://shotkarin.github.io/Shot_Rig/blocks.html) |
-| Match a pose when switching between FK and IK | [Controls and snapping](https://shotkarin.github.io/Shot_Rig/controls.html) |
+| Match poses when switching between FK, IK and Spline IK | [Controls and snapping](https://shotkarin.github.io/Shot_Rig/controls.html) |
+| Normalize a Mixamo skeleton and transfer an animated armature to RIG | [FBX import](https://shotkarin.github.io/Shot_Rig/export.html) · [Hips to Root](https://shotkarin.github.io/Shot_Rig/parameters.html) |
 | Add secondary motion and collisions | [FK and Tweak Dynamics](https://shotkarin.github.io/Shot_Rig/dynamics.html) |
 | Transfer motion or bake an existing animation to another control system | [Shot_Retarget](https://shotkarin.github.io/Shot_Rig/retarget.html) |
 | Export multiple animations on one skeleton | [FBX workflow](https://shotkarin.github.io/Shot_Rig/clips.html) |

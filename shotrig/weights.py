@@ -709,10 +709,12 @@ def set_pair_vertex_group_mode(meta_obj, rig_obj, mode, discover=False, defer_co
                         else:
                             result["warnings"].append(f"{mesh_obj.name}: paired parent bone was not found")
                     else:
+                        # Blender resets the parent inverse on assignment. FBX
+                        # meshes can store their entire unit/axis conversion
+                        # here. Preserve it without decomposing the world TRS.
+                        inverse = mesh_obj.matrix_parent_inverse.copy()
                         mesh_obj.parent = target_armature
-                        # The existing local transform and parent inverse
-                        # already carry the mesh between the two object spaces.
-                        # Reassigning world TRS can discard inherited shear.
+                        mesh_obj.matrix_parent_inverse = inverse
                         binding_changed = True
             elif source_armature != target_armature:
                 # With only an Armature modifier keep the user's object

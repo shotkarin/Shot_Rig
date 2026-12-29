@@ -75,6 +75,7 @@ def custom_property_pose_bone_for_rule(rig_obj, meta_obj, rule):
         str(key)
         for key in stored_keys
         if pose_bone is not None and str(key) in pose_bone
+        and key not in _m_common.TECHNICAL_POSE_PROPERTY_NAMES
     ]
     return pose_bone, keys
 

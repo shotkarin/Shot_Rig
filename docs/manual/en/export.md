@@ -22,6 +22,8 @@ Relative **Shape Keys** transfer even when correction is off. **Shot_Rig** sampl
 
 Leave **Preserve Volume** enabled on the source. The export copy uses linear skinning. If elbows, knees or twists lose volume, enable **Automatic Mesh Correction**. It compares both deformations with the original shapes active and adds separate **SRC-** correctives.
 
+Also enable **Automatic Mesh Correction** if moving a child **FK** control stretches its parent through a shared **Tweak** joint. FBX translation, rotation and scale keys alone may not reproduce the exact mesh deformation at that joint.
+
 ## What happens to modifiers?
 
 Both options are available in **Shot_Retarget → EXPORT Preview** and in the FBX export dialog with **Include Meshes**. Both default to off.
@@ -49,7 +51,20 @@ Both options are available in **Shot_Retarget → EXPORT Preview** and in the FB
 
 ## Import check
 
-In Object Mode choose **File → Import → Shot_Rig (.fbx)**. The importer keeps parents, turns off **Connected** on the imported skeleton and uses zero animation offset. Compare the first frame, extreme poses and contacts. Check morph import separately in your destination software.
+In Object Mode choose **File → Import → Shot_Rig (.fbx)**. If the earliest key in the file falls on frame **0**, the importer shifts all imported animations, including shape keys, forward by one frame. An animation starting on frame **1** stays there. Standard import retains parents and disables **Connected** to allow child translations.
+
+## Import from Mixamo
+
+Enable **Normalize Mixamo** in the import dialog for an original FBX rooted at **mixamorig:Hips**.
+
+- The importer applies the armature rotation and uniform scale. It scales bone **Location** values around zero: at a scale of **0.01**, a value of **100** becomes **1**. No 3D cursor adjustment is needed.
+- The **mixamorig:** prefix is removed from bone names, animation paths and matching vertex groups. **HeadTop_End**, toe tips and fourth finger links are removed only if they have no children or nonzero skin weights.
+- Parent tails point to the next joint. **Connected** is enabled for **Spine**, **Spine1**, **Spine2** and **Neck**. Branches at the shoulders, hips and fingers keep their offsets.
+- For a perfectly straight **Arm → ForeArm** or **UpLeg → Leg** pair, **IK** generation adds a small initial bend to the solver bones only. **META** and **DEF** joints stay in place. This requires standard Mixamo names starting with **Left** or **Right**.
+
+Conflicting names, animated object rotation or scale, or nonuniform scale cause normalization to be skipped with a warning. To separate travel from the walk, see [Hips to Root during generation](parameters.md#hips-to-root).
+
+For a direct comparison with the source mesh, start with **BB-Segments = 1**. Higher segment counts can change the mesh curvature even when the joints match.
 
 !!! video "Exporting and checking an FBX"
     A video tutorial will be added here.
